@@ -1,5 +1,8 @@
 """Independent ground-truth audit: for every question, the correct option must appear in the article text served
-for the question date, and the wrong option must not. Usage: python -m bench.audit (writes bench/questions.audited.json)"""
+for the question date, and the wrong option must not.
+
+Usage: python -m bench.audit (writes bench/questions.audited.json)
+"""
 
 from __future__ import annotations
 
