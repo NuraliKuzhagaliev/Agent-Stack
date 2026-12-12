@@ -36,7 +36,17 @@ Dates are ISO `YYYY-MM-DD`. `source` is `"lexuz"` or `"ecfr"`. Every result incl
   "citation": "Закон РУз «О персональных данных», ст. 27¹, ред. от 21.04.2021 (lex.uz, док. 4396428)",
   "disclaimer": "...", "attribution": "Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan" }
 ```
-Error (any endpoint): `{ "error": { "code": "not_found|bad_request|upstream|before_history", "message": "agent-readable hint" } }`, HTTP 4xx/5xx; MCP returns `isError: true` with the same message.
+Error (any endpoint): `{ "error": { "code": "not_found|bad_request|upstream|before_history|busy", "message": "agent-readable hint" } }`, HTTP 4xx/5xx; MCP returns `isError: true` with the message prefixed by the code (e.g. `busy: server busy; retry in a few seconds`).
+
+| code | HTTP | meaning |
+|---|---|---|
+| `bad_request` | 400 | invalid input; the message says what to pass |
+| `not_found` | 404 | unknown act or article; also an act outside the catalog when the server runs with `TAHRIR_CATALOG_ONLY=1` |
+| `before_history` | 422 | the date predates the act's known revisions |
+| `upstream` | 502 | lex.uz or eCFR failed, or its request queue is full (`source busy, retry shortly`) |
+| `busy` | 503 | all CPU slots for matching/diffing are taken; retry after a few seconds (`Retry-After: 5`) |
+
+Returned by the HTTP layer, not the engine: `rate_limited` (429, `Retry-After: 60`; per-client or server-wide limit, JSON body as above) and 413 `Content Too Large` (plain text) for request bodies over 64 KB.
 
 ## GET /api/diff?source&act&from&to&article?  (MCP: `law_diff`)
 ```jsonc
@@ -70,4 +80,6 @@ Error (any endpoint): `{ "error": { "code": "not_found|bad_request|upstream|befo
   "segments": [ ...word diff matched → current... ],
   "disclaimer", "attribution" }
 ```
+Matching limits: a quote is matched exactly (case-insensitive) in every revision checked; fuzzy matching (similarity >= 0.9) runs only for quotes of at most 1000 characters and within a 1 s time budget per request; the explanation says when either limit applied. Verify checks the current revision, the revision at `date`, and up to 10 other past revisions, newest first; at most 4 of those that are not cached yet are fetched from the source per request (repeat the request to check more).
+
 Status rules: `current` = found in the current revision. `accurate_then_amended` = found at claimed_date (or in some past revision when no date) but not in current, and its article still exists. `repealed` = found in a past revision and its article is absent in current. `never_matched` = not found in any revision checked (similarity < 0.9).

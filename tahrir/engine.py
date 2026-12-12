@@ -9,11 +9,14 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import logging
+import os
 import re
-from collections.abc import Awaitable, Callable, Mapping
+import time
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from difflib import SequenceMatcher
+from itertools import pairwise
 from typing import Any, Literal, TypeVar, cast
 
 from tahrir.models import DISCLAIMER, ActRef, Provision, Revision, Snapshot, normalize_text, sha256_text
@@ -23,8 +26,8 @@ from tahrir.store import SnapshotStore
 log = logging.getLogger(__name__)
 
 T = TypeVar("T")
-ErrorCode = Literal["not_found", "bad_request", "upstream", "before_history"]
-ERROR_CODES: tuple[ErrorCode, ...] = ("not_found", "bad_request", "upstream", "before_history")
+ErrorCode = Literal["not_found", "bad_request", "upstream", "before_history", "busy"]
+ERROR_CODES: tuple[ErrorCode, ...] = ("not_found", "bad_request", "upstream", "before_history", "busy")
 
 MIN_DATE = date(1990, 1, 1)
 MAX_YEARS_AHEAD = 5
@@ -37,6 +40,15 @@ SEARCH_LIMIT = 20
 
 MATCH_THRESHOLD = 0.9  # verify: minimum similarity for a quote to count as found
 PARAGRAPH_PAIR_THRESHOLD = 0.5  # diff: replaced paragraphs at least this similar are shown as "changed"
+
+# Fuzzy quote matching is the costly part of verify; these bounds keep one request well under a second of CPU.
+FUZZY_MAX_QUOTE_LEN = 1000  # longer quotes are matched exactly only
+FUZZY_TIME_BUDGET_S = 1.0  # per verify request; the best match found so far is used when it runs out
+FUZZY_WORD_FLOOR = 0.5  # word-level similarity a window needs before the character-level ratio is computed
+FUZZY_CHAR_CHECKS = 3  # windows per article that get the character-level ratio
+CPU_WAIT_S = 3.0  # how long a request waits for a CPU slot before it is answered "busy"
+NOT_FOUND_TTL_S = 3600.0  # unknown acts are remembered this long, so repeated lookups do not hit the source
+MAX_NOT_FOUND_ENTRIES = 10_000
 
 ATTRIBUTION: dict[str, str] = {
     "lexuz": "Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan",
@@ -52,7 +64,7 @@ DEFAULT_OFFICIAL_STATUS: dict[tuple[str, str], str] = {
 # Parentheses are allowed because eCFR section ids contain them, e.g. "26:1.401(k)-1".
 _ACT_ID_RE = re.compile(r"^[A-Za-z0-9:._()\-]+$")
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_SOURCE_ERROR_RE = re.compile(r"^(not_found|bad_request|upstream|before_history)\s*:\s*(.*)$", re.DOTALL)
+_SOURCE_ERROR_RE = re.compile(r"^(not_found|bad_request|upstream|before_history|busy)\s*:\s*(.*)$", re.DOTALL)
 _TOKEN_RE = re.compile(r"\s+|\w+|[^\w\s]+")
 _NON_WORD_RE = re.compile(r"\W+")
 FUZZY_MAX_WINDOWS = 24  # verify: windows per article that get an exact similarity ratio
@@ -82,6 +94,72 @@ def map_source_error(exc: SourceError) -> TahrirError:
     if m:
         return TahrirError(cast(ErrorCode, m.group(1)), m.group(2).strip() or msg)
     return TahrirError("upstream", msg or "The upstream source failed without a message; retry later.")
+
+
+# ---------------------------------------------------------------- CPU gate
+
+
+class CpuGate:
+    """Bounds concurrent CPU-heavy work (quote matching, diffs) across all requests of the process.
+
+    Work runs in a worker thread so the event loop stays responsive. A request that cannot get a slot within
+    `wait_s` fails fast with TahrirError("busy") instead of queueing without limit. The semaphore is created per
+    event loop, so one module-level gate is safe across loops (e.g. in tests).
+    """
+
+    def __init__(self, slots: int, wait_s: float = CPU_WAIT_S) -> None:
+        if slots < 1:
+            raise ValueError("CpuGate needs at least one slot")
+        self.slots = slots
+        self.wait_s = wait_s
+        self._sem: asyncio.Semaphore | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    def _semaphore(self) -> asyncio.Semaphore:
+        loop = asyncio.get_running_loop()
+        if self._sem is None or self._loop is not loop:
+            self._sem, self._loop = asyncio.Semaphore(self.slots), loop
+        return self._sem
+
+    async def run(self, func: Callable[[], T]) -> T:
+        sem = self._semaphore()
+        try:
+            async with asyncio.timeout(self.wait_s):
+                await sem.acquire()
+        except TimeoutError:
+            raise TahrirError("busy", "server busy; retry in a few seconds") from None
+        task = asyncio.ensure_future(asyncio.to_thread(func))
+        try:
+            result = await asyncio.shield(task)
+        except asyncio.CancelledError:
+            # The thread cannot be interrupted: keep the slot until it really finishes.
+            task.add_done_callback(_release_when_done(sem))
+            raise
+        except BaseException:
+            sem.release()
+            raise
+        sem.release()
+        return result
+
+
+def _release_when_done(sem: asyncio.Semaphore) -> Callable[[asyncio.Future[Any]], None]:
+    def callback(fut: asyncio.Future[Any]) -> None:
+        sem.release()
+        if not fut.cancelled():
+            fut.exception()  # mark a late failure as retrieved; the request that wanted it is gone
+
+    return callback
+
+
+def _env_slots() -> int:
+    raw = os.environ.get("TAHRIR_CPU_SLOTS", "2").strip()
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        raise ValueError(f"TAHRIR_CPU_SLOTS must be a positive integer, got {raw!r}") from None
+
+
+CPU_GATE = CpuGate(_env_slots())
 
 
 # ---------------------------------------------------------------- article labels
@@ -304,52 +382,103 @@ def _bare(word: str) -> str:
     return _NON_WORD_RE.sub("", word)
 
 
-def _fuzzy_in_article(quote_cf: str, quote_words: list[str], cf_words: list[str]) -> tuple[float, int, int]:
-    """(ratio, start, end) of the best window of similar length with ratio >= MATCH_THRESHOLD, else (0.0, 0, 0)."""
-    qset = {_bare(w) for w in quote_words} - {""}
+@dataclass
+class MatchBudget:
+    """Wall-clock budget shared by all fuzzy comparisons of one request; `exhausted` records that it ran out."""
+
+    deadline: float  # time.monotonic() value
+    exhausted: bool = False
+
+    @classmethod
+    def starting_now(cls, seconds: float = FUZZY_TIME_BUDGET_S) -> MatchBudget:
+        return cls(time.monotonic() + seconds)
+
+    def expired(self) -> bool:
+        if not self.exhausted and time.monotonic() >= self.deadline:
+            self.exhausted = True
+        return self.exhausted
+
+
+def _candidate_windows(qset: set[str], bare_words: list[str], n: int) -> list[int]:
+    """Window starts ranked by how many quote words they contain; only the best few are compared."""
+    if len(bare_words) <= n:
+        return [0]
+    hits = [1 if w in qset else 0 for w in bare_words]
+    score = sum(hits[:n])
+    scored = [(score, 0)]
+    for s in range(1, len(bare_words) - n + 1):
+        score += hits[s + n - 1] - hits[s - 1]
+        scored.append((score, s))
+    top = max(sc for sc, _ in scored)
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [s for sc, s in scored if sc >= top - 1][:FUZZY_MAX_WINDOWS]
+
+
+def _fuzzy_in_article(
+    quote_cf: str, quote_bare: list[str], cf_words: list[str], budget: MatchBudget
+) -> tuple[float, int, int]:
+    """(ratio, start, end) of the best window of similar length with ratio >= MATCH_THRESHOLD, else (0.0, 0, 0).
+
+    Two stages keep the cost bounded: a word-level ratio (on punctuation-free tokens, a few hundred items at most)
+    ranks the candidate windows, then only the best FUZZY_CHAR_CHECKS get the character-level ratio that decides
+    the match. Shuffled or unrelated text fails the word stage cheaply. Stops early when `budget` runs out.
+    """
+    qset = set(quote_bare) - {""}
     bare_words = [_bare(w) for w in cf_words]
     if not qset or len(qset & set(bare_words)) / len(qset) < 0.5:
         return 0.0, 0, 0
-    n = len(quote_words)
-    if len(cf_words) <= n:
-        candidates = [0]
-    else:
-        # Rank windows by how many quote words they contain; only the best few get the (costly) exact ratio.
-        hits = [1 if w in qset else 0 for w in bare_words]
-        score = sum(hits[:n])
-        scored = [(score, 0)]
-        for s in range(1, len(cf_words) - n + 1):
-            score += hits[s + n - 1] - hits[s - 1]
-            scored.append((score, s))
-        top = max(sc for sc, _ in scored)
-        scored.sort(key=lambda x: (-x[0], x[1]))
-        candidates = [s for sc, s in scored if sc >= top - 1][:FUZZY_MAX_WINDOWS]
-    best = (0.0, 0, 0)
-    for s in candidates:
+    n = len(quote_bare)
+    ranked: list[tuple[float, int, int]] = []
+    seen: set[tuple[int, int]] = set()
+    for s in _candidate_windows(qset, bare_words, n):
         for length in (n - 1, n, n + 1):
-            if length <= 0:
-                continue
             end = min(s + length, len(cf_words))
-            matcher = SequenceMatcher(None, quote_cf, " ".join(cf_words[s:end]), autojunk=False)
-            floor = max(best[0], MATCH_THRESHOLD)
-            # Cheap upper bounds first: below-threshold windows never need the quadratic ratio().
-            if matcher.real_quick_ratio() < floor or matcher.quick_ratio() < floor:
+            if length <= 0 or (s, end) in seen:
                 continue
-            ratio = matcher.ratio()
-            if ratio > best[0]:
-                best = (ratio, s, end)
+            if budget.expired():
+                break
+            seen.add((s, end))
+            word_ratio = SequenceMatcher(None, quote_bare, bare_words[s:end], autojunk=False).ratio()
+            if word_ratio >= FUZZY_WORD_FLOOR:
+                ranked.append((word_ratio, s, end))
+    ranked.sort(key=lambda x: (-x[0], x[1]))
+
+    best = (0.0, 0, 0)
+    for _word_ratio, s, end in ranked[:FUZZY_CHAR_CHECKS]:
+        if budget.expired():
+            break
+        matcher = SequenceMatcher(None, quote_cf, " ".join(cf_words[s:end]), autojunk=False)
+        floor = max(best[0], MATCH_THRESHOLD)
+        # Cheap upper bounds first: below-threshold windows never need the quadratic ratio().
+        if matcher.real_quick_ratio() < floor or matcher.quick_ratio() < floor:
+            continue
+        ratio = matcher.ratio()
+        if ratio > best[0]:
+            best = (ratio, s, end)
     return best
 
 
+def fuzzy_allowed(quote: str) -> bool:
+    """Fuzzy matching runs only for quotes up to FUZZY_MAX_QUOTE_LEN characters (after normalisation)."""
+    return len(normalize_text(quote)) <= FUZZY_MAX_QUOTE_LEN
+
+
 def find_quote(
-    quote: str, provisions: list[Provision], memo: dict[str, tuple[float, int, int]] | None = None
+    quote: str,
+    provisions: list[Provision],
+    memo: dict[str, tuple[float, int, int]] | None = None,
+    budget: MatchBudget | None = None,
 ) -> QuoteMatch | None:
     """Best match of a quote inside one article of a snapshot, or None if similarity < MATCH_THRESHOLD.
 
+    Exact (case-insensitive) containment is always checked. Fuzzy matching runs only for quotes of at most
+    FUZZY_MAX_QUOTE_LEN characters and only while `budget` lasts (default: FUZZY_TIME_BUDGET_S from now).
     `memo` (keyed by article text) lets callers that scan many revisions skip articles that did not change.
     """
     quote_cf = normalize_text(quote).casefold()
-    quote_words = quote_cf.split()
+    quote_bare = [_bare(w) for w in quote_cf.split()]
+    fuzzy = len(quote_cf) <= FUZZY_MAX_QUOTE_LEN
+    budget = MatchBudget.starting_now() if budget is None else budget
     memo = {} if memo is None else memo
     best: QuoteMatch | None = None
     for group in group_articles(provisions).values():
@@ -361,8 +490,10 @@ def find_quote(
             pos = cf_text.find(quote_cf)
             if pos >= 0:
                 memo[text_key] = (1.0, *_word_span(cf_text, pos, len(quote_cf)))
+            elif fuzzy:
+                memo[text_key] = _fuzzy_in_article(quote_cf, quote_bare, cf_words, budget)
             else:
-                memo[text_key] = _fuzzy_in_article(quote_cf, quote_words, cf_words)
+                memo[text_key] = (0.0, 0, 0)
         ratio, start, end = memo[text_key]
         if ratio >= 1.0:
             return QuoteMatch(group.key, group.label, 1.0, start, end, words)
@@ -461,17 +592,28 @@ class Tahrir:
     max_provision_chars = 12_000
     max_quote_chars = 4_000
     max_changes = 8
-    max_verify_revisions = 10
+    max_verify_revisions = 10  # past revisions verify looks at (cached ones cost nothing)
+    max_verify_fetches = 4  # of those, how many may be fetched from upstream in one request
 
     def __init__(
         self,
         sources: Mapping[str, Source],
         store: SnapshotStore,
         today: Callable[[], date] = date.today,
+        *,
+        allowed_acts: Mapping[str, Collection[str]] | None = None,
+        cpu_gate: CpuGate | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """`allowed_acts` (source -> act ids) turns on catalog-only mode: other acts are refused without any
+        upstream request. `cpu_gate` defaults to the process-wide CPU_GATE."""
         self.sources = dict(sources)
         self.store = store
         self._today = today
+        self.allowed_acts = None if allowed_acts is None else {s: frozenset(ids) for s, ids in allowed_acts.items()}
+        self._cpu = cpu_gate or CPU_GATE
+        self._clock = clock
+        self._not_found: dict[tuple[str, str], tuple[float, str]] = {}  # (source, act_id) -> (expires_at, message)
 
     # ---- validation -------------------------------------------------------
 
@@ -573,12 +715,43 @@ class Tahrir:
                 "The source may be temporarily unavailable; retry later.",
             ) from exc
 
+    def _check_allowed(self, source: str, act_id: str) -> None:
+        if self.allowed_acts is None or act_id in self.allowed_acts.get(source, frozenset()):
+            return
+        count = len(self.allowed_acts.get(source, ()))
+        raise TahrirError(
+            "not_found",
+            f"Act {act_id!r} is not served by this hosted demo, which is limited to its curated catalog "
+            f"({count} {source} act(s); call search_acts to list them). To query any lex.uz or eCFR act, self-host "
+            "Tahrir from its repository (pip install . && tahrir-mcp); catalog-only mode is off unless "
+            "TAHRIR_CATALOG_ONLY=1.",
+        )
+
+    def _remember_not_found(self, source: str, act_id: str, message: str) -> None:
+        now = self._clock()
+        if len(self._not_found) >= MAX_NOT_FOUND_ENTRIES:
+            self._not_found = {k: v for k, v in self._not_found.items() if v[0] > now}
+            while len(self._not_found) >= MAX_NOT_FOUND_ENTRIES:  # still full: drop the oldest entries
+                del self._not_found[next(iter(self._not_found))]
+        self._not_found[(source, act_id)] = (now + NOT_FOUND_TTL_S, message)
+
     async def _revisions(self, source: str, act_id: str) -> list[Revision]:
+        self._check_allowed(source, act_id)
+        missing = self._not_found.get((source, act_id))
+        if missing is not None:
+            if missing[0] > self._clock():
+                raise TahrirError("not_found", missing[1])
+            del self._not_found[(source, act_id)]
         cached = await self.store.get_revisions(source, act_id)
         if cached is not None:
             return cached
         src = self._source(source)
-        revs = await self._upstream(source, "revisions", src.revisions(act_id))
+        try:
+            revs = await self._upstream(source, "revisions", src.revisions(act_id))
+        except TahrirError as exc:
+            if exc.code == "not_found":
+                self._remember_not_found(source, act_id, exc.message)
+            raise
         revs = sorted(revs, key=lambda r: r.date)
         await self.store.put_revisions(source, act_id, revs)
         return revs
@@ -673,7 +846,8 @@ class Tahrir:
                 log.warning("search on %s failed: %s", name, res)
                 errors.append(res)
                 continue
-            acts.extend(act_info(ref) for ref in res)
+            allowed = None if self.allowed_acts is None else self.allowed_acts.get(name, frozenset())
+            acts.extend(act_info(ref) for ref in res if allowed is None or ref.act_id in allowed)
         if errors and len(errors) == len(names):
             raise errors[0]
         return {
@@ -763,7 +937,7 @@ class Tahrir:
         old = await self._snapshot_at(source, act_id, d_from)
         new = await self._snapshot_at(source, act_id, d_to)
 
-        diffs = diff_articles(old.provisions, new.provisions)
+        diffs = await self._cpu.run(lambda: diff_articles(old.provisions, new.provisions))
         if art is not None:
             key = normalize_article(art)
             diffs = [d for d in diffs if article_matches(d.label, key)]
@@ -811,12 +985,23 @@ class Tahrir:
         elif not revs:
             note = "The source did not provide a revision list for this act, so later changes cannot be listed."
 
-        changes: list[dict[str, Any]] = []
+        # Fetch first (network waits must not hold a CPU slot), then diff all consecutive pairs in one worker call.
+        chain = [prev]
         for rev in later:
-            cur = await self._snapshot_at(source, act_id, rev.date)
-            changed = [d.label for d in diff_articles(prev.provisions, cur.provisions) if d.status != "unchanged"]
-            changes.append({"revision": revision_info(rev), "articles_changed": changed})
-            prev = cur
+            chain.append(await self._snapshot_at(source, act_id, rev.date))
+        prev = chain[-1]
+
+        def changed_articles() -> list[list[str]]:
+            return [
+                [d.label for d in diff_articles(a.provisions, b.provisions) if d.status != "unchanged"]
+                for a, b in pairwise(chain)
+            ]
+
+        changed_lists = await self._cpu.run(changed_articles)
+        changes: list[dict[str, Any]] = [
+            {"revision": revision_info(rev), "articles_changed": changed}
+            for rev, changed in zip(later, changed_lists, strict=True)
+        ]
         return {
             "act": act_info(prev.act, prev.official_status),
             "since": since.isoformat(),
@@ -873,16 +1058,47 @@ class Tahrir:
                 claimed_rev = claimed_snap.revision_date
                 snaps.setdefault(claimed_rev, claimed_snap)
 
+        # Newest first. Cached revisions are free; at most max_verify_fetches others are fetched from upstream,
+        # so one request cannot fan out into many source requests. Repeating the request checks more.
         others = [r.date for r in reversed(current.revisions) if r.date <= today and r.date not in snaps]
-        unchecked = max(0, len(others) - self.max_verify_revisions)
-        for d in others[: self.max_verify_revisions]:
-            snaps[d] = await self._snapshot_at(source, act_id, d)
+        window = others[: self.max_verify_revisions]
+        beyond_window = len(others) - len(window)
+        skipped = fetched = 0
+        for d in window:
+            snap = await self.store.get_snapshot(source, act_id, d)
+            if snap is None:
+                if fetched >= self.max_verify_fetches:
+                    skipped += 1
+                    continue
+                fetched += 1
+                snap = await self._snapshot_at(source, act_id, d)
+            snaps[d] = snap
 
-        def match_all() -> dict[date, QuoteMatch | None]:
+        def compute() -> dict[str, Any]:
+            budget = MatchBudget.starting_now()
             memo: dict[str, tuple[float, int, int]] = {}
-            return {d: find_quote(q, s.provisions, memo) for d, s in snaps.items()}
+            matches = {d: find_quote(q, s.provisions, memo, budget) for d, s in snaps.items()}
+            return self._verify_report(
+                source, q, claimed, claimed_rev, claimed_note, current, snaps, matches, beyond_window, skipped, budget
+            )
 
-        matches = await asyncio.to_thread(match_all)  # CPU-bound fuzzy matching stays off the event loop
+        # Matching and the word diff are CPU-bound: bounded concurrency, off the event loop.
+        return await self._cpu.run(compute)
+
+    def _verify_report(
+        self,
+        source: str,
+        q: str,
+        claimed: date | None,
+        claimed_rev: date | None,
+        claimed_note: str,
+        current: Snapshot,
+        snaps: Mapping[date, Snapshot],
+        matches: Mapping[date, QuoteMatch | None],
+        beyond_window: int,
+        skipped: int,
+        budget: MatchBudget,
+    ) -> dict[str, Any]:
         cur_date = current.revision_date
         cur_match = matches[cur_date]
         past = {d: m for d, m in matches.items() if m is not None and d != cur_date}
@@ -926,9 +1142,25 @@ class Tahrir:
                 f"Quote not found (similarity < {MATCH_THRESHOLD}) in the current revision ({cur_date})"
                 f"{claimed_part} or {other_count} other revision(s) checked."
             )
-            if unchecked:
-                explanation += f" {unchecked} older revision(s) were not checked."
+            if beyond_window or skipped:
+                explanation += f" {beyond_window + skipped} older revision(s) were not checked."
+            if skipped:
+                explanation += (
+                    f" At most {self.max_verify_fetches} uncached revisions are fetched per request; "
+                    "repeat the request to check more."
+                )
         explanation += claimed_note
+        if status != "current":
+            if not fuzzy_allowed(q):
+                explanation += (
+                    f" Only exact matching was used: fuzzy matching is limited to {FUZZY_MAX_QUOTE_LEN} characters; "
+                    "quote a shorter passage."
+                )
+            elif budget.exhausted:
+                explanation += (
+                    " Fuzzy matching stopped at its time limit, so a near match may have been missed; "
+                    "quote a shorter passage."
+                )
 
         current_block: dict[str, Any] | None = None
         segments: list[dict[str, str]] = []

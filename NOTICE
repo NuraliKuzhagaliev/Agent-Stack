@@ -1,0 +1,10 @@
+Tahrir
+Copyright (c) 2026 Tahrir contributors. The source code is licensed under the MIT License (see LICENSE).
+
+Third-party content
+
+tests/fixtures and web/mock contain excerpts of public legal texts from lex.uz and eCFR for testing/demo; they are
+not covered by the MIT license; rights belong to their publishers.
+
+- lex.uz: National Database of Legislation of the Republic of Uzbekistan (https://lex.uz).
+- eCFR: Electronic Code of Federal Regulations (https://www.ecfr.gov), an unofficial editorial compilation.

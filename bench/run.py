@@ -146,8 +146,8 @@ def _bootstrap_ci(xs: list[bool], n: int = 2000, seed: int = 0) -> tuple[float, 
 
 def summarize(rows: list[dict[str, Any]]) -> str:
     lines = [
-        "| model | condition | accuracy | 95% CI | past-date accuracy | avg steps | n |",
-        "|---|---|---|---|---|---|---|",
+        "| model | condition | accuracy | 95% CI | past-date accuracy | no answer | avg steps | n |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     keys = sorted({(r["model"], r["condition"]) for r in rows})
     for model, cond in keys:
@@ -159,7 +159,7 @@ def summarize(rows: list[dict[str, Any]]) -> str:
         avg_steps = sum(r["steps"] for r in rs) / len(rs)
         lines.append(
             f"| {model} | {cond} | {sum(acc) / len(acc):.0%} | {lo:.0%}–{hi:.0%} | "
-            f"{past_acc:.0%} | {avg_steps:.1f} | {len(rs)} |"
+            f"{past_acc:.0%} | {sum(r['picked'] is None for r in rs)} | {avg_steps:.1f} | {len(rs)} |"
         )
     return "\n".join(lines)
 

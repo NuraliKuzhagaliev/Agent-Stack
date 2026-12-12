@@ -12,6 +12,8 @@ function h(tag, attrs, ...children) {
   for (const [k, v] of Object.entries(attrs ?? {})) {
     if (v === null || v === undefined || v === false) continue;
     if (k === "class") el.className = v;
+    // CSSOM, not a style attribute: allowed under the page's CSP (style-src 'self').
+    else if (k === "style") el.style.cssText = String(v);
     else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
     else if (v === true) el.setAttribute(k, "");
     else el.setAttribute(k, String(v));

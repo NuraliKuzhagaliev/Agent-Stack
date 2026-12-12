@@ -36,6 +36,10 @@ MIN_INTERVAL_S = 1.0  # at most one request per second to lex.uz
 MAX_RETRIES = 2
 MAX_PAGE_BYTES = 20 * 1024 * 1024  # the Labour Code is ~4.3 MB; anything far larger is not a law page
 ALLOWED_HOSTS = frozenset({"lex.uz", "www.lex.uz"})
+MAX_REDIRECTS = 3  # followed by hand, and only to https://lex.uz or https://www.lex.uz
+MAX_QUEUE_WAIT_S = 15.0  # a request that would wait longer than this for its rate-limit slot is refused
+CURRENT_PAGE_TTL_S = 120.0  # the parsed current page of an act is reused this long (snapshot() needs it each call)
+MAX_CACHED_PAGES = 16
 
 OFFICIAL_STATUS = {
     "ru": "unofficial Russian translation (LexUz)",
@@ -354,26 +358,33 @@ def _unique_anchor(anchor: str, seen: dict[str, int]) -> str:
 
 
 class RateLimiter:
-    """Spaces request starts at least `interval` seconds apart (async-safe)."""
+    """Spaces request starts at least `interval` seconds apart (async-safe).
+
+    Each caller reserves the next free slot; a caller whose slot is more than `max_wait` seconds away is refused
+    with SourceError, so the queue in front of lex.uz stays bounded.
+    """
 
     def __init__(
         self,
         interval: float,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        max_wait: float = MAX_QUEUE_WAIT_S,
     ) -> None:
         self._interval = interval
         self._clock = clock
         self._sleep = sleep
-        self._lock = asyncio.Lock()
+        self._max_wait = max_wait
         self._next_at = 0.0
 
     async def wait(self) -> None:
-        async with self._lock:
-            delay = self._next_at - self._clock()
-            if delay > 0:
-                await self._sleep(delay)
-            self._next_at = self._clock() + self._interval
+        now = self._clock()
+        slot = max(now, self._next_at)
+        if slot - now > self._max_wait:
+            raise SourceError("upstream: source busy, retry shortly (lex.uz request queue is full)")
+        self._next_at = slot + self._interval  # no await between the check and the reservation: atomic on the loop
+        if slot > now:
+            await self._sleep(slot - now)
 
 
 class _Retryable(Exception):
@@ -400,12 +411,17 @@ class LexUzSource:
         min_interval: float = MIN_INTERVAL_S,
         retry_backoff: float = 1.0,
         catalog: list[ActRef] | None = None,
+        current_page_ttl: float = CURRENT_PAGE_TTL_S,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._client = client
         self._owns_client = client is None
         self._limiter = RateLimiter(min_interval)
         self._retry_backoff = retry_backoff
         self._catalog = list(CATALOG if catalog is None else catalog)
+        self._current_ttl = current_page_ttl
+        self._clock = clock
+        self._current_pages: dict[str, tuple[float, ParsedPage]] = {}  # act_id -> (fetched_at, page), LRU order
 
     async def __aenter__(self) -> LexUzSource:
         return self
@@ -483,6 +499,11 @@ class LexUzSource:
         return ActRef(source=self.name, act_id=act_id, title=title, lang=lang, url=LEXUZ_DOC_URL.format(act_id=act_id))
 
     async def _fetch_page(self, act_id: str, token: RevisionToken | None) -> ParsedPage:
+        if token is None:
+            cached = self._current_pages.get(act_id)
+            if cached is not None and self._clock() - cached[0] < self._current_ttl:
+                self._current_pages[act_id] = self._current_pages.pop(act_id)  # mark as recently used
+                return cached[1]
         params = {"ONDATE": token.ondate} if token else None
         try:
             html = await self._get(f"/ru/docs/{act_id}", params)
@@ -490,7 +511,16 @@ class LexUzSource:
             if token is None:
                 raise SourceError(f"not_found: lex.uz has no document {act_id}") from exc
             raise SourceError(f"upstream: lex.uz did not serve revision {token.ondate} of document {act_id}") from exc
-        return parse_page(html)
+        page = await asyncio.to_thread(parse_page, html)  # large codes take a while to parse: keep the loop free
+        if token is None:
+            self._remember_current(act_id, page)
+        return page
+
+    def _remember_current(self, act_id: str, page: ParsedPage) -> None:
+        self._current_pages.pop(act_id, None)
+        self._current_pages[act_id] = (self._clock(), page)
+        while len(self._current_pages) > MAX_CACHED_PAGES:
+            del self._current_pages[next(iter(self._current_pages))]
 
     async def _get(self, path: str, params: dict[str, str] | None) -> str:
         last_error = "no attempt made"
@@ -506,11 +536,19 @@ class LexUzSource:
 
     async def _get_once(self, path: str, params: dict[str, str] | None) -> str:
         client = self._http()
+        url: httpx.URL | str = BASE_URL + path
         try:
-            async with client.stream("GET", BASE_URL + path, params=params) as resp:
-                _check_response(resp)
-                body = await _read_limited(resp)
-                return body.decode(resp.charset_encoding or "utf-8", errors="replace")
+            for hop in range(MAX_REDIRECTS + 1):
+                if hop:
+                    await self._limiter.wait()  # every redirect hop is a request to lex.uz too
+                async with client.stream("GET", url, params=params, follow_redirects=False) as resp:
+                    if resp.is_redirect:
+                        url, params = _redirect_target(resp), None  # the Location carries its own query
+                        continue
+                    _check_response(resp)
+                    body = await _read_limited(resp)
+                    return body.decode(resp.charset_encoding or "utf-8", errors="replace")
+            raise SourceError(f"upstream: lex.uz redirected more than {MAX_REDIRECTS} times")
         except httpx.TimeoutException as exc:
             raise _Retryable("timeout") from exc
         except httpx.TransportError as exc:
@@ -529,10 +567,20 @@ def default_client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.A
     return httpx.AsyncClient(
         timeout=httpx.Timeout(TIMEOUT_S),
         headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
+        follow_redirects=False,  # redirects are followed by hand, only to https lex.uz (see _redirect_target)
         verify=True,
         transport=transport,
     )
+
+
+def _redirect_target(resp: httpx.Response) -> httpx.URL:
+    """Absolute target of a redirect; only https://lex.uz and https://www.lex.uz are accepted."""
+    target = resp.url.join(resp.headers.get("location", ""))
+    if target.host not in ALLOWED_HOSTS:
+        raise SourceError(f"upstream: lex.uz redirected to an unexpected host ({target.host or 'none'})")
+    if target.scheme != "https":
+        raise SourceError(f"upstream: lex.uz redirected to a non-HTTPS URL ({target.scheme}://{target.host})")
+    return target
 
 
 def _check_response(resp: httpx.Response) -> None:

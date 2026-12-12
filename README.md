@@ -102,6 +102,12 @@ Comparison from the projects' public READMEs on 2026-12-13; corrections welcome.
 - eCFR is an unofficial editorial compilation; only the annual CFR is official.
 - Kazakhstan (adilet.zan.kz) is not supported: its TLS certificate chain fails verification and we do not disable TLS checks.
 - Tahrir fetches on demand, caches, rate-limits (1 request/second per source) and does not redistribute a corpus.
+- The hosted demo runs with `TAHRIR_CATALOG_ONLY=1`: it serves the curated lex.uz catalog and the featured eCFR
+  sections only. Self-host (catalog-only is off by default) to query any lex.uz document or eCFR section.
+- `verify_citation` matches quotes up to 4000 characters exactly; fuzzy matching (typos, small edits) applies to
+  quotes of up to 1000 characters.
+- Test fixtures and the offline demo data contain excerpts of legal texts that are not under the MIT license;
+  see [`NOTICE`](NOTICE).
 
 ## Development
 

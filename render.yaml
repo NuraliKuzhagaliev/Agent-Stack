@@ -3,13 +3,30 @@ services:
     name: tahrir
     runtime: python
     plan: free
-    buildCommand: pip install .
+    # Pinned dependency closure first, then the package itself without re-resolving its dependencies.
+    buildCommand: pip install -r requirements.lock && pip install --no-deps .
     startCommand: tahrir-mcp --http --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz
+    # Python version comes from .python-version ("3.13": Render uses its latest 3.13 patch release).
+    # PYTHON_VERSION is not set on purpose: it would take precedence and must be a full x.y.z version.
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.13.2"
       - key: TAHRIR_DB
         value: /tmp/tahrir.sqlite
       - key: TAHRIR_RATE_PER_MIN
         value: "60"
+      # Hosted demo serves only the curated lex.uz catalog and featured eCFR sections.
+      - key: TAHRIR_CATALOG_ONLY
+        value: "1"
+      # Render web services sit behind Cloudflare and Render's proxy; each appends to X-Forwarded-For, so the
+      # client address is the second entry from the right. Verify after deploy (see .env.example).
+      - key: TAHRIR_PROXY_HOPS
+        value: "2"
+      - key: TAHRIR_GLOBAL_API_PER_MIN
+        value: "60"
+      - key: TAHRIR_GLOBAL_MCP_PER_MIN
+        value: "120"
+      # The free plan has a fraction of one CPU: one CPU-heavy request at a time.
+      - key: TAHRIR_CPU_SLOTS
+        value: "1"
+      # Set TAHRIR_ALLOWED_HOSTS to the service hostname (e.g. tahrir.onrender.com) once it is known, to turn on
+      # MCP DNS-rebinding protection. Left unset, protection is off (public read-only data, no credentials).

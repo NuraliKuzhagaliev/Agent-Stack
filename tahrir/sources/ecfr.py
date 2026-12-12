@@ -40,6 +40,7 @@ DEFAULT_MIN_INTERVAL_S = 1.0
 DEFAULT_RETRIES = 2
 DEFAULT_BACKOFF_S = 1.0
 VERSIONS_CACHE_TTL_S = 3600.0
+MAX_QUEUE_WAIT_S = 15.0  # a request that would wait longer than this for its rate-limit slot is refused
 MAX_SEARCH_LIMIT = 50
 MAX_QUERY_LEN = 300
 
@@ -429,19 +430,24 @@ def parse_section_xml(data: bytes, title: int, section: str) -> tuple[str | None
 
 
 class _RateLimiter:
-    def __init__(self, min_interval_s: float) -> None:
+    """Request starts at least `min_interval_s` apart. Each caller reserves the next free slot; a caller whose slot
+    is more than `max_wait_s` away is refused, so the queue in front of eCFR stays bounded."""
+
+    def __init__(self, min_interval_s: float, max_wait_s: float = MAX_QUEUE_WAIT_S) -> None:
         self._min = min_interval_s
-        self._lock = asyncio.Lock()
-        self._last = 0.0
+        self._max_wait = max_wait_s
+        self._next_at = 0.0
 
     async def wait(self) -> None:
         if self._min <= 0:
             return
-        async with self._lock:
-            delay = self._last + self._min - time.monotonic()
-            if delay > 0:
-                await asyncio.sleep(delay)
-            self._last = time.monotonic()
+        now = time.monotonic()
+        slot = max(now, self._next_at)
+        if slot - now > self._max_wait:
+            raise SourceError("upstream: source busy, retry shortly (eCFR request queue is full)")
+        self._next_at = slot + self._min  # no await between the check and the reservation: atomic on the loop
+        if slot > now:
+            await asyncio.sleep(slot - now)
 
 
 def _looks_like_html(body: bytes) -> bool:
@@ -461,7 +467,10 @@ class ECFRSource:
         min_interval_s: float = DEFAULT_MIN_INTERVAL_S,
         retries: int = DEFAULT_RETRIES,
         backoff_s: float = DEFAULT_BACKOFF_S,
+        catalog_only: bool = False,
     ) -> None:
+        """`catalog_only`: search only the featured sections, locally, without calling the eCFR search API."""
+        self._catalog_only = catalog_only
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             base_url=BASE_URL,
@@ -661,6 +670,10 @@ class ECFRSource:
         if len(q) > MAX_QUERY_LEN:
             raise SourceError(f"bad_request: search query is longer than {MAX_QUERY_LEN} characters.")
         limit = max(1, min(int(limit), MAX_SEARCH_LIMIT))
+        if self._catalog_only:
+            terms = q.casefold().split()
+            hits = [a for a in ECFR_FEATURED if any(t in f"{a.title} {a.act_id}".casefold() for t in terms)]
+            return hits[:limit]
         payload = await self._get_json(
             "/api/search/v1/results",
             {"query": q, "per_page": str(min(limit * 2, MAX_SEARCH_LIMIT)), "date": "current"},
