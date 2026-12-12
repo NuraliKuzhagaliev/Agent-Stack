@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import random
 import re
 import time
@@ -86,6 +87,29 @@ async def _call_tool(eng: Tahrir, name: str, args: dict[str, Any]) -> str:
         return f"error: {exc}"
 
 
+def load_dotenv(path: Path = Path(".env"), keys: tuple[str, ...] = ("ANTHROPIC_API_KEY",)) -> None:
+    """Load selected keys from a local .env without printing them; existing environment wins."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        name, sep, value = line.strip().partition("=")
+        if sep and name in keys and not os.environ.get(name):
+            os.environ[name] = value.strip().strip('"').strip("'")
+
+
+async def ask_safe(client: AsyncAnthropic, eng: Tahrir, model: str, cond: str, q: dict[str, Any]) -> dict[str, Any]:
+    """ask() with retries; a persistent failure becomes an error row instead of aborting the run."""
+    last = ""
+    for attempt in range(4):
+        try:
+            return await ask(client, eng, model, cond, q)
+        except Exception as exc:  # API overload, rate limit, network
+            last = f"{type(exc).__name__}: {str(exc)[:200]}"
+            await asyncio.sleep(2 ** attempt * 3)
+    return {"id": q["id"], "model": model, "condition": cond, "picked": None, "correct": False,
+            "targets_past": q["targets_past"], "steps": 0, "input_tokens": 0, "output_tokens": 0, "error": last}
+
+
 async def ask(client: AsyncAnthropic, eng: Tahrir, model: str, cond: str, q: dict[str, Any]) -> dict[str, Any]:
     tools = {"none": [], "current": CURRENT_TOOLS, "tahrir": TAHRIR_TOOLS}[cond]
     messages: list[dict[str, Any]] = [{"role": "user", "content": _prompt(q)}]
@@ -153,21 +177,35 @@ async def main() -> None:
     qs = json.loads(Path(args.questions).read_text(encoding="utf-8"))
     if args.limit:
         qs = qs[: args.limit]
+    load_dotenv()
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        raise SystemExit("ANTHROPIC_API_KEY is not set (environment or .env)")
     client = AsyncAnthropic()
     eng = Tahrir(sources={"lexuz": LexUzSource(), "ecfr": ECFRSource()}, store=SnapshotStore())
     sem = asyncio.Semaphore(args.concurrency)
-
-    async def one(model: str, cond: str, q: dict[str, Any]) -> dict[str, Any]:
-        async with sem:
-            return await ask(client, eng, model, cond, q)
-
-    jobs = [one(m, c, q) for _ in range(args.repeats) for m in args.models for c in args.conditions for q in qs]
-    rows = await asyncio.gather(*jobs)
     out = Path("bench/results")
     out.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
+    partial = out / f"{stamp}.partial.jsonl"
+    rows: list[dict[str, Any]] = []
+
+    async def one(model: str, cond: str, q: dict[str, Any]) -> None:
+        async with sem:
+            row = await ask_safe(client, eng, model, cond, q)
+        rows.append(row)
+        with partial.open("a", encoding="utf-8") as fh:  # incremental: a crash keeps finished rows
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        if len(rows) % 20 == 0:
+            print(f"{len(rows)} done", flush=True)
+
+    jobs = [one(m, c, q) for _ in range(args.repeats) for m in args.models for c in args.conditions for q in qs]
+    await asyncio.gather(*jobs)
+    errors = [r for r in rows if r.get("error")]
+    if errors:
+        print(f"{len(errors)} rows failed after retries (excluded from the table): {errors[0]['error']}")
+    rows_ok = [r for r in rows if not r.get("error")]
     (out / f"{stamp}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
-    table = summarize(rows)
+    table = summarize(rows_ok)
     (out / f"{stamp}.md").write_text(table + "\n", encoding="utf-8")
     print(table)
 
