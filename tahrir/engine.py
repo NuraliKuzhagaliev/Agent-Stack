@@ -740,7 +740,7 @@ class Tahrir:
             "retrieved_at": snap.retrieved_at,
             "later_revisions": [revision_info(r) for r in snap.revisions if r.date > snap.revision_date],
             "pending_revisions": [revision_info(r) for r in snap.revisions if r.date > today],
-            "citation": build_citation(snap.act, label, snap.revision_date),
+            "citation": build_citation(snap.act, label if article_status == "found" else None, snap.revision_date),
             "notes": list(snap.notes),
             **self._common(source),
         }

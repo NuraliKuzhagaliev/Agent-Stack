@@ -1,0 +1,188 @@
+/* Tahrir design tokens — the single source for colour, type, space, radius, shadow and motion.
+   Direction: editorial / legal gazette. Warm paper, ink, one lapis accent (the "seal").
+   Insert/delete colours are paired with underline/strikethrough so colour is never the only signal. */
+
+:root {
+  color-scheme: light;
+
+  /* Colour roles — light */
+  --bg: #f5f1e8;
+  --surface: #fffdf8;
+  --surface-2: #efe9dc;
+  --surface-3: #e6dfcf;
+  --border: #ddd5c4;
+  --border-strong: #bfb4a0;
+  --text: #1b1a17;
+  --text-muted: #59544a;      /* 6.7:1 on --bg */
+  --text-faint: #696357;      /* 5.3:1 on --bg, 4.9:1 on --surface-2; meta labels only */
+  --accent: #1c4b87;          /* lapis, 7.7:1 on --bg */
+  --accent-hover: #153a6a;
+  --accent-contrast: #ffffff;
+  --accent-soft: #e2e9f3;
+  --accent-line: #8ea6c8;
+  --focus: #1c4b87;
+
+  --ins-bg: #dcefdc;
+  --ins-text: #13502b;        /* 7.9:1 on --ins-bg */
+  --ins-line: #2f7a48;
+  --del-bg: #f7dfda;
+  --del-text: #8b1d12;        /* 7.1:1 on --del-bg */
+  --del-line: #b3402f;
+
+  --success: #1d6a3a;
+  --success-bg: #ddeedd;
+  --warning: #7d4f00;
+  --warning-bg: #f6e8c8;
+  --danger: #9e2618;
+  --danger-bg: #f6dfda;
+  --neutral: #4b4a5a;
+  --neutral-bg: #e6e3ea;
+
+  --skeleton: #e9e2d3;
+  --skeleton-shine: #f4efe4;
+
+  /* Typography */
+  --font-serif: "Literata", "PT Serif", "Source Serif 4", "Noto Serif", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+
+  /* Scale ~1.25 (major third) */
+  --fs-xs: 0.75rem;     /* 12 */
+  --fs-sm: 0.875rem;    /* 14 */
+  --fs-base: 1rem;      /* 16 */
+  --fs-md: 1.125rem;    /* 18 */
+  --fs-lg: 1.375rem;    /* 22 */
+  --fs-xl: 1.75rem;     /* 28 */
+  --fs-2xl: clamp(1.75rem, 1.2rem + 2.2vw, 2.5rem);
+  --fs-display: clamp(2.375rem, 1.2rem + 4.6vw, 4.75rem);
+
+  --lh-tight: 1.08;
+  --lh-head: 1.2;
+  --lh-ui: 1.45;
+  --lh-text: 1.62;
+
+  --tracking-caps: 0.08em;
+  --measure: 68ch;
+
+  /* Space — 4 px grid */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4rem;
+  --s-9: 6rem;
+  --s-10: 8rem;
+  --section-gap: clamp(4rem, 2rem + 6vw, 8rem);
+  --gutter: clamp(1.25rem, 0.5rem + 3vw, 3rem);
+  --content-max: 76rem;
+
+  /* Radius — three values */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  /* Shadow — soft, layered */
+  --shadow-1: 0 1px 0 rgb(40 30 10 / 0.04), 0 1px 2px rgb(40 30 10 / 0.06);
+  --shadow-2: 0 1px 1px rgb(40 30 10 / 0.04), 0 4px 10px -2px rgb(40 30 10 / 0.08), 0 18px 36px -18px rgb(40 30 10 / 0.18);
+  --shadow-paper: 0 1px 0 rgb(40 30 10 / 0.05), 0 10px 24px -12px rgb(40 30 10 / 0.25), 0 30px 60px -30px rgb(40 30 10 / 0.25);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-micro: 160ms;
+  --t-ui: 240ms;
+  --t-enter: 560ms;
+
+  --header-h: 64px;
+  --tap: 44px;
+}
+
+/* Dark: warm ink, not blue-black. Repeated for system preference and explicit toggle. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #13120f;
+    --surface: #1b1a16;
+    --surface-2: #24221d;
+    --surface-3: #2d2a24;
+    --border: #35322b;
+    --border-strong: #4d483e;
+    --text: #ece6da;
+    --text-muted: #b2ab9c;
+    --text-faint: #9d9686;
+    --accent: #9dbcec;
+    --accent-hover: #bad0f2;
+    --accent-contrast: #0f1b2d;
+    --accent-soft: #1d2838;
+    --accent-line: #4d6a94;
+    --focus: #9dbcec;
+    --ins-bg: #183424;
+    --ins-text: #a6e3b8;
+    --ins-line: #5cb27b;
+    --del-bg: #3d1c17;
+    --del-text: #f6b1a5;
+    --del-line: #d9725f;
+    --success: #8fd8a6;
+    --success-bg: #173221;
+    --warning: #f0c56e;
+    --warning-bg: #3a2c10;
+    --danger: #f3a497;
+    --danger-bg: #3d1c17;
+    --neutral: #c9c6d6;
+    --neutral-bg: #2a2933;
+    --skeleton: #24221d;
+    --skeleton-shine: #2e2b25;
+    --shadow-1: 0 1px 0 rgb(0 0 0 / 0.3);
+    --shadow-2: 0 1px 1px rgb(0 0 0 / 0.3), 0 10px 30px -12px rgb(0 0 0 / 0.6);
+    --shadow-paper: 0 1px 0 rgb(0 0 0 / 0.35), 0 20px 50px -20px rgb(0 0 0 / 0.7);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #13120f;
+  --surface: #1b1a16;
+  --surface-2: #24221d;
+  --surface-3: #2d2a24;
+  --border: #35322b;
+  --border-strong: #4d483e;
+  --text: #ece6da;
+  --text-muted: #b2ab9c;
+  --text-faint: #9d9686;
+  --accent: #9dbcec;
+  --accent-hover: #bad0f2;
+  --accent-contrast: #0f1b2d;
+  --accent-soft: #1d2838;
+  --accent-line: #4d6a94;
+  --focus: #9dbcec;
+  --ins-bg: #183424;
+  --ins-text: #a6e3b8;
+  --ins-line: #5cb27b;
+  --del-bg: #3d1c17;
+  --del-text: #f6b1a5;
+  --del-line: #d9725f;
+  --success: #8fd8a6;
+  --success-bg: #173221;
+  --warning: #f0c56e;
+  --warning-bg: #3a2c10;
+  --danger: #f3a497;
+  --danger-bg: #3d1c17;
+  --neutral: #c9c6d6;
+  --neutral-bg: #2a2933;
+  --skeleton: #24221d;
+  --skeleton-shine: #2e2b25;
+  --shadow-1: 0 1px 0 rgb(0 0 0 / 0.3);
+  --shadow-2: 0 1px 1px rgb(0 0 0 / 0.3), 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  --shadow-paper: 0 1px 0 rgb(0 0 0 / 0.35), 0 20px 50px -20px rgb(0 0 0 / 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-micro: 0ms;
+    --t-ui: 0ms;
+    --t-enter: 0ms;
+  }
+}

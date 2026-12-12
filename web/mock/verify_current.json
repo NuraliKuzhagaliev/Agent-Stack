@@ -1,0 +1,35 @@
+{
+ "act": {
+  "source": "lexuz",
+  "act_id": "4396428",
+  "title": "О персональных данных",
+  "lang": "ru",
+  "url": "https://lex.uz/ru/docs/4396428",
+  "official_status": "unofficial Russian translation (LexUz)"
+ },
+ "quote": "Обязательному хранению на территории Республики Узбекистан подлежат следующие персональные данные:",
+ "claimed_date": null,
+ "status": "current",
+ "explanation": "Quote matches Статья 27¹ in the current revision (2026-09-12).",
+ "matched": {
+  "article": "Статья 27¹",
+  "revision_date": "2026-09-12",
+  "similarity": 1.0,
+  "text": "Обязательному хранению на территории Республики Узбекистан подлежат следующие персональные данные:"
+ },
+ "matching_revisions": [
+  "2026-09-12"
+ ],
+ "current": {
+  "revision_date": "2026-09-12",
+  "text": "Обязательному хранению на территории Республики Узбекистан подлежат следующие персональные данные:"
+ },
+ "segments": [
+  {
+   "op": "equal",
+   "text": "Обязательному хранению на территории Республики Узбекистан подлежат следующие персональные данные:"
+  }
+ ],
+ "disclaimer": "Informational text retrieved from a public source; not legal advice. Check the official publication before relying on it.",
+ "attribution": "Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan"
+}

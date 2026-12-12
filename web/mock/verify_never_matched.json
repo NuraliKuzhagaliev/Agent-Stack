@@ -1,0 +1,20 @@
+{
+ "act": {
+  "source": "lexuz",
+  "act_id": "4396428",
+  "title": "О персональных данных",
+  "lang": "ru",
+  "url": "https://lex.uz/ru/docs/4396428",
+  "official_status": "unofficial Russian translation (LexUz)"
+ },
+ "quote": "Персональные данные граждан Республики Узбекистан подлежат обязательному хранению исключительно на серверах, расположенных на территории Республики Узбекистан, с 1 января 2019 года.",
+ "claimed_date": "2020-01-01",
+ "status": "never_matched",
+ "explanation": "Quote not found in the 2 checked revisions; the closest provision (Статья 27¹, 2026-09-12) is only 53% similar.",
+ "matched": null,
+ "matching_revisions": [],
+ "current": null,
+ "segments": [],
+ "disclaimer": "Informational text retrieved from a public source; not legal advice. Check the official publication before relying on it.",
+ "attribution": "Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan"
+}

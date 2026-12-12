@@ -1,0 +1,40 @@
+{
+ "act": {
+  "source": "lexuz",
+  "act_id": "4396428",
+  "title": "О персональных данных",
+  "lang": "ru",
+  "url": "https://lex.uz/ru/docs/4396428",
+  "official_status": "unofficial Russian translation (LexUz)"
+ },
+ "revisions": [
+  {
+   "date": "2019-10-01",
+   "label": "ЗРУ-547"
+  },
+  {
+   "date": "2021-01-15",
+   "label": ""
+  },
+  {
+   "date": "2021-04-21",
+   "label": ""
+  },
+  {
+   "date": "2023-11-29",
+   "label": ""
+  },
+  {
+   "date": "2026-03-27",
+   "label": "ЗРУ-1125"
+  },
+  {
+   "date": "2026-07-25",
+   "label": "ЗРУ-1158"
+  },
+  {
+   "date": "2026-09-12",
+   "label": "ЗРУ-1174"
+  }
+ ]
+}

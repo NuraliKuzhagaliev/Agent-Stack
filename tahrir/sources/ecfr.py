@@ -657,7 +657,7 @@ class ECFRSource:
     async def search(self, query: str, limit: int = 10) -> list[ActRef]:
         q = _clean_text(query or "")
         if not q:
-            return []
+            return list(ECFR_FEATURED[:limit])
         if len(q) > MAX_QUERY_LEN:
             raise SourceError(f"bad_request: search query is longer than {MAX_QUERY_LEN} characters.")
         limit = max(1, min(int(limit), MAX_SEARCH_LIMIT))
@@ -667,6 +667,23 @@ class ECFRSource:
             what=f"search results for '{q[:60]}'",
         )
         return parse_search_payload(payload, limit)
+
+
+ECFR_FEATURED: tuple[ActRef, ...] = tuple(
+    ActRef(
+        source="ecfr",
+        act_id=f"{title}:{section}",
+        title=name,
+        lang="en",
+        url=f"https://www.ecfr.gov/current/title-{title}/section-{section}",
+    )
+    for title, section, name in (
+        (12, "1026.52", "Reg Z § 1026.52 Limitations on fees (credit card late fees)"),
+        (12, "1026.43", "Reg Z § 1026.43 Minimum standards for transactions secured by a dwelling"),
+        (17, "240.17a-4", "SEC Rule 17a-4 Records to be preserved by brokers and dealers"),
+        (21, "101.9", "FDA § 101.9 Nutrition labeling of food"),
+    )
+)
 
 
 def _int_or(value: Any, default: int) -> int:

@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tahrir — the law as it stood on any date, for AI agents</title>
+  <meta name="description" content="Tahrir is an MCP server that gives AI agents point-in-time law: the text in force on a date, revision diffs, hash-backed citations, and a check for stale legal quotes.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f1e8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#13120f" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script>
+    // Apply a saved theme before first paint (no flash).
+    try { const t = localStorage.getItem("tahrir-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+    <symbol id="i-help-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="Tahrir, home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="0.75" stroke-dasharray="1.6 2.2"/>
+          <path d="M11 12.5h10M11 16h10M11 19.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-word">Tahrir</span>
+      </a>
+      <nav class="site-nav" aria-label="Sections">
+        <a href="#explore">As of a date</a>
+        <a href="#diff">Diff</a>
+        <a href="#verify">Verify a quote</a>
+        <a href="#tools">Tools</a>
+      </nav>
+      <div class="header-tools">
+        <span class="data-mode" id="data-mode" hidden></span>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to dark theme">
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">MCP server for AI agents <span aria-hidden="true">·</span> lex.uz <span aria-hidden="true">·</span> eCFR</p>
+          <h1 id="hero-title" class="display">The law as it stood on any date<span class="display-dash"> —</span> <em>for AI agents.</em></h1>
+          <p class="lede">
+            <strong>Tahrir</strong> <span class="gloss">(Uzbek: “edition”)</span> serves the exact text in force on a date, the diff between revisions,
+            and citations pinned to a content hash. Its <code>verify_citation</code> tool catches stale legal quotes in answers an AI already wrote.
+          </p>
+
+          <div class="connect" aria-label="Connect an agent">
+            <div class="copy-field">
+              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>MCP endpoint</span>
+              <code class="copy-value" id="mcp-url">https://…/mcp</code>
+              <button class="copy-btn" type="button" data-copy-target="mcp-url" aria-label="Copy MCP endpoint URL">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
+              </button>
+            </div>
+            <div class="copy-field">
+              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Claude Code</span>
+              <code class="copy-value" id="mcp-cmd">claude mcp add --transport http tahrir https://…/mcp</code>
+              <button class="copy-btn" type="button" data-copy-target="mcp-cmd" aria-label="Copy Claude Code command">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#explore" data-story="as-of">
+              See the law as of 1 Jan 2020<svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="#verify">Check an AI answer<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+          </div>
+        </div>
+
+        <figure class="hero-figure" aria-labelledby="hero-fig-caption">
+          <div class="editions" aria-hidden="true">
+            <article class="sheet sheet-back">
+              <header class="sheet-head"><span>ред. 12.09.2026</span><span>lex.uz · 4396428</span></header>
+              <p class="sheet-art"><span class="ins-mark">Статья 27¹.</span> Особые условия хранения и обработки персональных данных</p>
+              <p class="sheet-text"><span class="ins-mark">Обязательному хранению на территории Республики Узбекистан подлежат следующие персональные данные: биометрические данные физических лиц; генетические данные физических лиц…</span></p>
+            </article>
+            <article class="sheet sheet-front">
+              <header class="sheet-head"><span>ред. 01.10.2019</span><span>lex.uz · 4396428</span></header>
+              <p class="sheet-art">Статья 27. Гарантии защиты персональных данных</p>
+              <p class="sheet-text">Государство гарантирует защиту персональных данных.</p>
+              <p class="sheet-gap"><span>no Article 27¹ in this revision</span></p>
+              <p class="sheet-art">Статья 28. Конфиденциальность персональных данных</p>
+              <p class="sheet-text sheet-fade">Конфиденциальностью персональных данных является обязательное для соблюдения собственником и (или) оператором…</p>
+            </article>
+            <svg class="seal seal-hero" viewBox="0 0 120 120">
+              <defs><path id="seal-ring-hero" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs>
+              <circle cx="60" cy="60" r="57" class="seal-edge"/>
+              <circle cx="60" cy="60" r="35" class="seal-inner"/>
+              <g class="seal-rotor">
+                <text class="seal-ring-text"><textPath href="#seal-ring-hero" textLength="272">IN FORCE ON 01.01.2020 · LEX.UZ 4396428 · TAHRIR ·</textPath></text>
+              </g>
+              <text x="60" y="54" class="seal-small" text-anchor="middle">REVISION</text>
+              <text x="60" y="70" class="seal-date" text-anchor="middle">01.10.2019</text>
+            </svg>
+          </div>
+          <figcaption id="hero-fig-caption" class="hero-caption">
+            <span class="q">“As of 2020, did Uzbek law require personal data to be stored in Uzbekistan?”</span>
+            Asked about 2020, Tahrir serves the <strong>1 Oct 2019</strong> revision of the Law on Personal Data — Article 27¹ on mandatory local storage is not in it. It was added in a later revision; the hash and source URL prove which text the agent read.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Tools strip -->
+    <section class="tools" id="tools" aria-labelledby="tools-title">
+      <div class="wrap">
+        <div class="tools-head">
+          <h2 id="tools-title" class="kicker-title">How an agent uses it</h2>
+          <p class="muted">Six MCP tools. The page below calls the same engine through a REST API with the same JSON.</p>
+        </div>
+        <ol class="tool-list">
+          <li><span class="tool-step">01</span><code class="tool-name">search_acts</code><span class="tool-desc">Find the act and its source.</span></li>
+          <li><span class="tool-step">02</span><code class="tool-name">law_as_of</code><span class="tool-desc">Text in force on a date, with hash and URL.</span></li>
+          <li><span class="tool-step">03</span><code class="tool-name">law_diff</code><span class="tool-desc">Word-level changes between two dates.</span></li>
+          <li><span class="tool-step">04</span><code class="tool-name">changes_since</code><span class="tool-desc">Which articles changed after a date.</span></li>
+          <li><span class="tool-step">05</span><code class="tool-name">cite</code><span class="tool-desc">Quote + quote hash + reproducible link.</span></li>
+          <li><span class="tool-step">06</span><code class="tool-name">verify_citation</code><span class="tool-desc">Check a quote an AI already wrote.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Explorer: act, date, timeline, as-of -->
+    <section class="section" id="explore" aria-labelledby="explore-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="section-num">law_as_of</p>
+          <h2 id="explore-title" class="section-title">Read the law as it stood on a date</h2>
+          <p class="section-sub">Pick a date. Tahrir serves the revision that was in force then — not today’s text.</p>
+        </header>
+
+        <div class="controls card">
+          <div class="control-row">
+            <div class="field field-act">
+              <label for="act-select">Act</label>
+              <div class="select-wrap">
+                <select id="act-select" disabled><option>Loading acts…</option></select>
+              </div>
+            </div>
+            <div class="field field-date">
+              <label for="date-input">In force on</label>
+              <input type="date" id="date-input" value="2020-01-01" required>
+            </div>
+            <div class="field field-presets">
+              <span class="field-label" id="presets-label">Quick dates</span>
+              <div class="chip-row" role="group" aria-labelledby="presets-label">
+                <button type="button" class="chip-btn" data-date="2020-01-01">1 Jan 2020</button>
+                <button type="button" class="chip-btn" data-date="today">Today</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="timeline-wrap">
+            <div class="timeline-head">
+              <span class="field-label" id="timeline-label">Revisions</span>
+              <span class="timeline-legend" aria-hidden="true">
+                <span class="lg lg-served"></span>served
+                <span class="lg lg-current"></span>current
+                <span class="lg lg-pending"></span>pending
+              </span>
+            </div>
+            <div class="timeline-scroller">
+              <ol class="timeline" id="timeline" aria-labelledby="timeline-label">
+                <li class="tl-skeleton" aria-hidden="true"></li>
+              </ol>
+            </div>
+            <p class="timeline-hint" aria-hidden="true">Swipe the timeline for more revisions.</p>
+          </div>
+        </div>
+
+        <div class="asof" id="asof" aria-busy="true">
+          <aside class="asof-meta" aria-label="Provenance">
+            <div id="asof-seal" class="asof-seal"></div>
+            <dl class="meta-list" id="asof-meta"></dl>
+            <div class="citation" id="asof-citation"></div>
+          </aside>
+          <div class="asof-main">
+            <div id="asof-banner"></div>
+            <div class="filter-bar">
+              <div class="filter-input">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <label class="sr-only" for="article-input">Filter by article</label>
+                <input id="article-input" type="search" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Filter by article, e.g. 3 or 27¹" list="article-list">
+                <datalist id="article-list"></datalist>
+              </div>
+              <div class="chip-row" role="group" aria-label="Story articles">
+                <button type="button" class="chip-btn" data-article="Статья 3">Ст. 3</button>
+                <button type="button" class="chip-btn" data-article="Статья 27¹">Ст. 27¹</button>
+                <button type="button" class="chip-btn" data-article="">All</button>
+              </div>
+            </div>
+            <p class="sr-only" id="asof-status" aria-live="polite"></p>
+            <div class="doc" id="asof-doc" tabindex="0" aria-label="Law text"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diff -->
+    <section class="section" id="diff" aria-labelledby="diff-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="section-num">law_diff</p>
+          <h2 id="diff-title" class="section-title">What changed between two dates</h2>
+          <p class="section-sub">Word-level differences between the revisions in force on each date.</p>
+        </header>
+
+        <div class="controls card diff-controls">
+          <div class="control-row">
+            <div class="field">
+              <label for="diff-from">From</label>
+              <input type="date" id="diff-from">
+            </div>
+            <button class="icon-btn swap-btn" type="button" id="diff-swap" aria-label="Swap dates">
+              <svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>
+            </button>
+            <div class="field">
+              <label for="diff-to">To</label>
+              <input type="date" id="diff-to">
+            </div>
+            <div class="diff-summary" id="diff-summary"></div>
+          </div>
+          <p class="legend">
+            <span class="legend-item"><ins class="seg-ins">inserted</ins> text is underlined</span>
+            <span class="legend-item"><del class="seg-del">deleted</del> text is struck through</span>
+          </p>
+        </div>
+
+        <div class="diff" id="diff-body" aria-busy="true"></div>
+      </div>
+    </section>
+
+    <!-- Verify -->
+    <section class="section section-verify" id="verify" aria-labelledby="verify-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="section-num">verify_citation</p>
+          <h2 id="verify-title" class="section-title">Check an AI answer</h2>
+          <p class="section-sub">Paste a legal quote from a chatbot’s answer. Tahrir finds which revision it came from and whether it is still the law.</p>
+        </header>
+
+        <div class="verify-grid">
+          <form class="verify-form card" id="verify-form" novalidate>
+            <div class="field">
+              <label for="verify-quote">Quote to check</label>
+              <textarea id="verify-quote" rows="6" required aria-describedby="verify-quote-hint verify-quote-error"></textarea>
+              <p class="hint" id="verify-quote-hint">Russian text from the Law on Personal Data (lex.uz 4396428).</p>
+              <p class="field-error" id="verify-quote-error" hidden>Paste a quote of at least a few words.</p>
+            </div>
+            <div class="field field-inline">
+              <label for="verify-date">Date the answer claims <span class="optional">optional</span></label>
+              <input type="date" id="verify-date">
+            </div>
+            <div class="examples">
+              <span class="field-label" id="examples-label">Try an example</span>
+              <div class="chip-row" role="group" aria-labelledby="examples-label">
+                <button type="button" class="chip-btn" data-example="outdated">Outdated quote · Ст. 3, 2019</button>
+                <button type="button" class="chip-btn" data-example="current">Current quote · Ст. 27¹</button>
+                <button type="button" class="chip-btn" data-example="invented">Invented quote</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="verify-submit">
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <span class="btn-label">Check quote</span>
+            </button>
+          </form>
+
+          <div class="verify-result" id="verify-result"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <p class="brand-word footer-brand">Tahrir</p>
+        <p class="muted small">Point-in-time law for AI agents. Built for lablab.build Agent Stack 48, Track 02 — Tools for AI agents.</p>
+      </div>
+      <div class="footer-legal">
+        <p class="small" id="footer-disclaimer">Informational text retrieved from a public source; not legal advice. Check the official publication before relying on it.</p>
+        <p class="small muted" id="footer-attribution">Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan</p>
+      </div>
+    </div>
+  </footer>
+
+  <div class="sr-only" id="announcer" aria-live="polite"></div>
+  <noscript><p class="noscript">This page needs JavaScript to load law texts.</p></noscript>
+</body>
+</html>

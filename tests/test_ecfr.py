@@ -366,7 +366,8 @@ async def test_search_request_params_and_empty_query() -> None:
         return _json(_read("ecfr_search_manipulative.json"))
 
     async with make_source(handler, calls) as src:
-        assert await src.search("   ") == []
+        featured = await src.search("   ")
+        assert [a.act_id for a in featured][:1] == ["12:1026.52"]  # empty query lists featured sections, no request
         acts = await src.search("manipulative deceptive devices", limit=3)
         with pytest.raises(SourceError, match="^bad_request:"):
             await src.search("x" * 1000)

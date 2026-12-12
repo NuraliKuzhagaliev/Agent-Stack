@@ -1,0 +1,55 @@
+{
+ "act": {
+  "source": "lexuz",
+  "act_id": "4396428",
+  "title": "О персональных данных",
+  "lang": "ru",
+  "url": "https://lex.uz/ru/docs/4396428",
+  "official_status": "unofficial Russian translation (LexUz)"
+ },
+ "quote": "обработке персональных данных физическим лицом в личных, бытовых целях и не связанной с его профессиональной или коммерческой деятельностью;",
+ "claimed_date": null,
+ "status": "accurate_then_amended",
+ "explanation": "Quote matches Статья 3 as of 2019-10-01; the current revision (2026-09-12) words it differently. lex.uz notes this paragraph was restated by Law ЗРУ-1125 of 26.03.2026.",
+ "matched": {
+  "article": "Статья 3",
+  "revision_date": "2019-10-01",
+  "similarity": 1.0,
+  "text": "обработке персональных данных физическим лицом в личных, бытовых целях и не связанной с его профессиональной или коммерческой деятельностью;"
+ },
+ "matching_revisions": [
+  "2019-10-01"
+ ],
+ "current": {
+  "revision_date": "2026-09-12",
+  "text": "обработке персональных данных физическим лицом в личных и бытовых целях;"
+ },
+ "segments": [
+  {
+   "op": "equal",
+   "text": "обработке персональных данных физическим лицом в"
+  },
+  {
+   "op": "delete",
+   "text": " личных,"
+  },
+  {
+   "op": "insert",
+   "text": " личных и"
+  },
+  {
+   "op": "equal",
+   "text": " бытовых"
+  },
+  {
+   "op": "delete",
+   "text": " целях и не связанной с его профессиональной или коммерческой деятельностью;"
+  },
+  {
+   "op": "insert",
+   "text": " целях;"
+  }
+ ],
+ "disclaimer": "Informational text retrieved from a public source; not legal advice. Check the official publication before relying on it.",
+ "attribution": "Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan"
+}
