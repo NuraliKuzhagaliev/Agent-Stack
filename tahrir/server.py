@@ -455,6 +455,10 @@ class RateLimit:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "")
+        if scope["type"] == "http" and path == "/healthz" and os.environ.get("TAHRIR_LOG_XFF") == "1":
+            # Deployment check only: shows how many proxies append to X-Forwarded-For (sets TAHRIR_PROXY_HOPS).
+            raw = b",".join(v for k, v in scope.get("headers") or [] if k == b"x-forwarded-for").decode("latin-1")
+            print(f"xff-check entries={raw[:200]!r} key={self.client_key(scope)!r}", flush=True)
         if scope["type"] == "http" and (path.startswith("/api") or path.startswith("/mcp")):
             now = self._clock()
             if len(self.hits) > self.max_keys or now - self._last_prune > WINDOW_S:
