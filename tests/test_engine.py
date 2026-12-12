@@ -635,3 +635,31 @@ async def test_cache_hits_skip_the_source(make_engine: EngineFactory, tmp_path: 
     again = await engine2.as_of("lexuz", LEXUZ_ACT_ID, "2020-01-01")
     assert again == first
     assert sum(lexuz2.calls.values()) == 0
+
+
+async def test_verify_exact_old_wording_beats_near_match_in_current_text(tmp_path: Path) -> None:
+    """A wording that differs from today's text by a dropped phrase is stale, even though it is 'similar'."""
+    from tahrir.engine import Tahrir
+    from tahrir.models import Provision
+    from tests.fakes import FakeAct, FakeSource
+
+    old = (
+        "Уполномоченному органу совместно с министерствами, государственными комитетами и ведомствами "
+        "обеспечить исполнение настоящего Закона."
+    )
+    new = "Уполномоченному органу совместно с министерствами и ведомствами обеспечить исполнение настоящего Закона."
+
+    def version(day: str, text: str) -> tuple[Revision, list[Provision]]:
+        return Revision(date.fromisoformat(day), ""), [
+            Provision("a34", "article", "Статья 34. Обеспечение исполнения", "Статья 34"),
+            Provision("p34", "paragraph", text, "Статья 34"),
+        ]
+
+    ref = ActRef("lexuz", "777", "О проверке", "ru", "https://lex.uz/ru/docs/777")
+    source = FakeSource("lexuz", {"777": FakeAct(ref, [version("2020-01-01", old), version("2024-01-01", new)], "x")})
+    eng = Tahrir({"lexuz": source}, SnapshotStore(tmp_path / "s.sqlite"), today=lambda: date(2026, 12, 1))
+    res = await eng.verify("lexuz", "777", old)
+    assert res["status"] == "accurate_then_amended"
+    assert res["matched"]["revision_date"] == "2020-01-01"
+    assert res["matched"]["similarity"] == 1.0
+    assert (await eng.verify("lexuz", "777", new))["status"] == "current"

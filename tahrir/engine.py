@@ -1225,6 +1225,13 @@ class Tahrir:
         budget: MatchBudget,
     ) -> dict[str, Any]:
         cur_date = current.revision_date
+        # Exact evidence wins: if the quote occurs verbatim in some revision, near matches elsewhere are only
+        # similar wordings (a dropped word or comma can change the law), so they must not make the quote "current".
+        near_current: QuoteMatch | None = None
+        if any(m is not None and m.similarity >= 1.0 for m in matches.values()):
+            cur_any = matches[cur_date]
+            near_current = cur_any if cur_any is not None and cur_any.similarity < 1.0 else None
+            matches = {d: (m if m is not None and m.similarity >= 1.0 else None) for d, m in matches.items()}
         cur_match = matches[cur_date]
         past = {d: m for d, m in matches.items() if m is not None and d != cur_date}
         claimed_match = matches.get(claimed_rev) if claimed_rev is not None else None
@@ -1294,6 +1301,11 @@ class Tahrir:
             explanation += (
                 f" Checked {len(snaps)} revision(s) (see checked_revisions); {beyond_window + skipped} older "
                 "revision(s) were not checked."
+            )
+        if near_current is not None and status != "current":
+            explanation += (
+                f" The current text has a similar but different wording (similarity {near_current.similarity:.2f}); "
+                "the quoted wording itself is no longer in force."
             )
         explanation += claimed_note
         if status != "current":
