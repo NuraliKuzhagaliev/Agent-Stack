@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+data/
+*.sqlite
+*.sqlite3
+bench/results/raw/
+# research notes and long reports stay local
+research_notes/
+reports/
+SOURCES.md
+.claude/settings.local.json
