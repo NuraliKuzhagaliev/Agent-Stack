@@ -10,6 +10,9 @@ const BASE = new URL("./", import.meta.url);
 const SNAPSHOT_DATES = ["2019-10-01", "2026-09-12"];
 const VERIFY_FIXTURES = ["verify_outdated.json", "verify_current.json", "verify_never_matched.json"];
 const LATENCY_MS = 280; // lets loading states render like they would against the real API
+// First revision that contains an article, as reported by the live API (article_first_revision). The offline data has
+// only two snapshots, so it cannot derive these itself; articles not listed fall back to the first snapshot containing them.
+const FIRST_REVISION = { "Статья 27¹": "2021-01-15" };
 
 const cache = new Map();
 function load(name) {
@@ -83,15 +86,24 @@ async function asOf({ source, act, date, article }) {
   snap.later_revisions = revs.filter((r) => r.date > rev.date && r.date <= today);
   snap.pending_revisions = revs.filter((r) => r.date > today);
 
+  snap.article_status = "found";
+  snap.article_first_revision = null;
   if (article) {
     const label = normalizeArticle(article) ?? article;
     const provisions = snap.provisions.filter((p) => p.article === label);
     if (!provisions.length) {
-      const later = snap.later_revisions.map((r) => r.date).join(", ");
-      fail(
-        "not_found",
-        `${label} is not in the ${rev.date} revision of this act.` + (later ? ` It may have been added later; later revisions: ${later}.` : ""),
-      );
+      // Same as the live API: an article that only appears in a later revision is a 200 answer, not an error.
+      const laterSnaps = SNAPSHOT_DATES.filter((d) => d > rev.date);
+      for (const d of laterSnaps) {
+        const later = await load(`as_of_${d}.json`);
+        if (!later.provisions.some((p) => p.article === label)) continue;
+        snap.article = label;
+        snap.article_status = "not_yet_in_act";
+        snap.article_first_revision = FIRST_REVISION[label] ?? d;
+        snap.provisions = [];
+        return snap;
+      }
+      fail("not_found", `${label} is not in the ${rev.date} revision of this act, nor in any later revision in the offline demo data.`);
     }
     snap.article = label;
     snap.provisions = provisions;
@@ -188,8 +200,8 @@ function findIn(quote, provisions) {
 async function verify(body) {
   const { source, act, quote, date } = body ?? {};
   const { act: actInfo } = await revisionsFor(source, act);
-  if (typeof quote !== "string" || normalizeText(quote).split(" ").length < 3) {
-    fail("bad_request", "Field \"quote\" must contain at least three words of the text to check.", 400);
+  if (typeof quote !== "string" || normalizeText(quote).split(" ").length < 2) {
+    fail("bad_request", "Field \"quote\" must contain at least two words of the text to check.", 400);
   }
   if (date) requireDate(date, "date");
   const claimed = date || null;

@@ -197,7 +197,7 @@
                 <li class="tl-skeleton" aria-hidden="true"></li>
               </ol>
             </div>
-            <p class="timeline-hint" aria-hidden="true">Swipe the timeline for more revisions.</p>
+            <p class="timeline-hint" aria-hidden="true">Scroll the timeline sideways for more revisions.</p>
           </div>
         </div>
 
@@ -216,11 +216,8 @@
                 <input id="article-input" type="search" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Filter by article, e.g. 3 or 27¹" list="article-list">
                 <datalist id="article-list"></datalist>
               </div>
-              <div class="chip-row" role="group" aria-label="Story articles">
-                <button type="button" class="chip-btn" data-article="Статья 3">Ст. 3</button>
-                <button type="button" class="chip-btn" data-article="Статья 27¹">Ст. 27¹</button>
-                <button type="button" class="chip-btn" data-article="">All</button>
-              </div>
+              <!-- Filled per act by app.js (story articles of the selected act); hidden for acts without them. -->
+              <div class="chip-row" id="article-chips" role="group" aria-label="Story articles" hidden></div>
             </div>
             <p class="sr-only" id="asof-status" aria-live="polite"></p>
             <div class="doc" id="asof-doc" tabindex="0" aria-label="Law text"></div>
@@ -275,10 +272,16 @@
         <div class="verify-grid">
           <form class="verify-form card" id="verify-form" novalidate>
             <div class="field">
+              <label for="verify-act">Act the quote is from</label>
+              <div class="select-wrap">
+                <select id="verify-act" disabled><option>Loading acts…</option></select>
+              </div>
+            </div>
+            <div class="field">
               <label for="verify-quote">Quote to check</label>
               <textarea id="verify-quote" rows="6" required aria-describedby="verify-quote-hint verify-quote-error"></textarea>
-              <p class="hint" id="verify-quote-hint">Russian text from the Law on Personal Data (lex.uz 4396428).</p>
-              <p class="field-error" id="verify-quote-error" hidden>Paste a quote of at least a few words.</p>
+              <p class="hint" id="verify-quote-hint">Text from the selected act, in its language.</p>
+              <p class="field-error" id="verify-quote-error" hidden>Paste a quote of at least two words.</p>
             </div>
             <div class="field field-inline">
               <label for="verify-date">Date the answer claims <span class="optional">optional</span></label>
@@ -286,10 +289,20 @@
             </div>
             <div class="examples">
               <span class="field-label" id="examples-label">Try an example</span>
-              <div class="chip-row" role="group" aria-labelledby="examples-label">
-                <button type="button" class="chip-btn" data-example="outdated">Outdated quote · Ст. 3, 2019</button>
-                <button type="button" class="chip-btn" data-example="current">Current quote · Ст. 27¹</button>
-                <button type="button" class="chip-btn" data-example="invented">Invented quote</button>
+              <div class="example-group">
+                <span class="example-source" id="examples-lexuz">lex.uz 4396428 · Law on Personal Data · ru</span>
+                <div class="chip-row" role="group" aria-labelledby="examples-label examples-lexuz">
+                  <button type="button" class="chip-btn" data-example="outdated">Outdated · Ст. 3, 2019</button>
+                  <button type="button" class="chip-btn" data-example="current">Current · Ст. 27¹</button>
+                  <button type="button" class="chip-btn" data-example="invented">Invented quote</button>
+                </div>
+              </div>
+              <div class="example-group">
+                <span class="example-source" id="examples-ecfr">eCFR 12 CFR 1026.52 · credit card late fees · en</span>
+                <div class="chip-row" role="group" aria-labelledby="examples-label examples-ecfr">
+                  <button type="button" class="chip-btn" data-example="ecfr-outdated">Outdated · $29 fee, claimed 2021</button>
+                  <button type="button" class="chip-btn" data-example="ecfr-current">Current · $8 late fee</button>
+                </div>
               </div>
             </div>
             <button type="submit" class="btn btn-primary btn-block" id="verify-submit">

@@ -109,6 +109,57 @@ function miniCopy(text, what) {
 
 const shortHash = (hex) => (hex && hex.length > 16 ? `${hex.slice(0, 8)}…${hex.slice(-8)}` : hex ?? "");
 
+/* ---------------------------------------------------------------- acts, sources, articles */
+
+const actKey = (a) => (a ? `${a.source}:${a.act_id}` : "");
+const STORY_ACT_KEY = "lexuz:4396428";
+
+/** Story articles offered as chips, per act. Acts not listed get no chips. */
+const ARTICLE_CHIPS = {
+  "lexuz:4396428": [
+    { text: "Ст. 3", article: "Статья 3" },
+    { text: "Ст. 27¹", article: "Статья 27¹" },
+  ],
+  "ecfr:12:1026.52": [{ text: "(b)", article: "§ 1026.52(b)", name: "§ 1026.52(b), penalty fees" }],
+};
+
+const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR" };
+
+/** "Source: eCFR (ecfr.gov), unofficial…" -> "eCFR" */
+function attributionName(attribution) {
+  const s = String(attribution ?? "").replace(/^Source:\s*/i, "");
+  return s.split(/\s[—–-]\s|[,(;]/u)[0].trim();
+}
+
+const sourceName = (source, attribution) => SOURCE_NAMES[source] ?? (attributionName(attribution) || source || "Source");
+
+/** Link text for the source URL of a served revision; the wording follows the source's own convention. */
+function sourceLinkText(data) {
+  const rev = data.revision_date;
+  const source = data.act?.source;
+  if (source === "lexuz") return `lex.uz, ред. ${dmy(rev)}`;
+  if (source === "ecfr") return `eCFR, as of ${rev}`;
+  return `${sourceName(source, data.attribution)}, ${rev}`;
+}
+
+/** Article label to send to the API. lex.uz numbers are normalised ("27-1" -> "Статья 27¹"); other sources are passed as typed. */
+function canonArticle(raw, source = state.act?.source) {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  return source === "lexuz" ? normalizeArticle(s) ?? s : s;
+}
+
+/** Comparison key: "§ 1026.52(b)" ~ "1026.52(b)", "Статья 3" ~ "ст. 3". */
+const articleKey = (s) => String(s ?? "").toLowerCase().replace(/§|статья|ст\./gu, "").replace(/\s+/g, "");
+
+/** What the filter input shows for an article label. */
+const articleInputValue = (label) => (state.act?.source === "lexuz" ? articleNumber(label) : label ?? "");
+
+const ARTICLE_PLACEHOLDERS = { lexuz: "Filter by article, e.g. 3 or 27¹", ecfr: "Filter by paragraph, e.g. 1026.52(b)" };
+
+/** A revision label worth showing next to its date (skips labels that only restate the date). */
+const meaningfulLabel = (label, date) => (label && !label.includes(date) ? label : "");
+
 /* ---------------------------------------------------------------- shared states */
 
 const ERROR_TITLES = {
@@ -151,6 +202,7 @@ const params = new URLSearchParams(window.location.search);
 const state = {
   acts: [],
   act: null, // ActInfo
+  urlAct: { source: params.get("source") ?? "", act: params.get("act") ?? "" },
   revisions: [],
   date: isIsoDate(params.get("date")) ? params.get("date") : "2020-01-01",
   article: params.get("article") ?? "",
@@ -162,6 +214,10 @@ const state = {
 function syncUrl() {
   const p = new URLSearchParams(window.location.search);
   const set = (k, v) => (v ? p.set(k, v) : p.delete(k));
+  if (state.act) {
+    set("source", state.act.source);
+    set("act", state.act.act_id);
+  }
   set("date", state.date);
   set("article", state.article);
   set("from", state.diffFrom);
@@ -190,6 +246,11 @@ function initHero() {
     });
   });
   document.querySelector("[data-story='as-of']").addEventListener("click", () => {
+    const story = state.acts.find((a) => actKey(a) === STORY_ACT_KEY);
+    if (story && actKey(state.act) !== STORY_ACT_KEY) {
+      switchAct(story, { date: "2020-01-01" });
+      return;
+    }
     $("#article-input").value = "";
     setAsOf({ date: "2020-01-01", article: "" });
   });
@@ -225,38 +286,94 @@ function showDataMode() {
 
 /* ---------------------------------------------------------------- acts + revisions */
 
+const actOptionText = (a) => `${a.title} — ${sourceName(a.source)} ${a.act_id} (${a.lang})`;
+const actIndex = (key) => state.acts.findIndex((a) => actKey(a) === key);
+
 async function loadActs() {
   const select = $("#act-select");
   try {
     const { acts } = await request("acts");
     showDataMode();
     state.acts = acts ?? [];
-    select.replaceChildren(
-      ...state.acts.map((a, i) =>
-        h("option", { value: String(i) }, `${a.title} — ${a.source === "lexuz" ? "lex.uz" : a.source === "ecfr" ? "eCFR" : a.source} ${a.act_id} (${a.lang})`),
-      ),
-    );
+    select.replaceChildren(...state.acts.map((a, i) => h("option", { value: String(i) }, actOptionText(a))));
+    initVerifyActs();
     if (!state.acts.length) {
       select.replaceChildren(h("option", {}, "No acts available"));
       renderAsOfError(new ApiError("not_found", "The API returned no acts."), loadActs);
       return;
     }
-    const preferred = state.acts.findIndex((a) => a.act_id === "4396428");
-    select.value = String(Math.max(0, preferred));
+    // ?source=&act= in the URL wins; otherwise the story act; otherwise the first act.
+    const fromUrl = actIndex(`${state.urlAct.source}:${state.urlAct.act}`);
+    const story = actIndex(STORY_ACT_KEY);
+    const index = fromUrl >= 0 ? fromUrl : Math.max(0, story);
+    if (fromUrl < 0 && state.urlAct.act) {
+      // The URL named an act this server does not list: drop its article/diff state, it belonged to that act.
+      state.article = "";
+      state.diffFrom = "";
+      state.diffTo = "";
+      $("#article-input").value = "";
+    }
+    select.value = String(index);
     select.disabled = state.acts.length < 2;
-    state.act = state.acts[Number(select.value)];
+    state.act = state.acts[index];
+    renderArticleChips();
+    syncUrl();
     await loadRevisions();
   } catch (err) {
     select.replaceChildren(h("option", {}, "Acts unavailable"));
+    initVerifyActs();
     renderAsOfError(err, loadActs);
     $("#diff-body").replaceChildren(errorState(err, loadActs));
     $("#diff-body").setAttribute("aria-busy", "false");
   }
 }
 
+/** Switch the explorer to another act; optional date, article filter and diff range apply to the new act. */
+async function switchAct(act, { date = state.date, article = "", from = "", to = "" } = {}) {
+  state.act = act;
+  state.date = date;
+  state.article = article;
+  state.diffFrom = from;
+  state.diffTo = to;
+  state.revisions = [];
+  state.titles.clear();
+  const i = actIndex(actKey(act));
+  if (i >= 0) $("#act-select").value = String(i);
+  $("#date-input").value = date;
+  $("#article-input").value = articleInputValue(article);
+  $("#article-list").replaceChildren();
+  $("#timeline").replaceChildren(h("li", { class: "tl-skeleton sk", "aria-hidden": "true" }));
+  renderArticleChips();
+  syncUrl();
+  await loadRevisions();
+}
+
+function renderArticleChips() {
+  const group = $("#article-chips");
+  const chips = ARTICLE_CHIPS[actKey(state.act)] ?? [];
+  const input = $("#article-input");
+  input.placeholder = ARTICLE_PLACEHOLDERS[state.act?.source] ?? "Filter by article";
+  input.lang = state.act?.lang ?? "";
+  group.hidden = chips.length === 0;
+  const pick = (article) => {
+    input.value = articleInputValue(article);
+    setAsOf({ article });
+  };
+  group.replaceChildren(
+    ...chips.map((c) => h("button", { type: "button", class: "chip-btn", "data-article": c.article, "aria-label": c.name ?? null, onclick: () => pick(c.article) }, c.text)),
+    chips.length > 0 && h("button", { type: "button", class: "chip-btn", "data-article": "", onclick: () => pick("") }, "All"),
+  );
+  syncAsOfControls();
+}
+
+let revSeq = 0;
+
 async function loadRevisions() {
+  const seq = ++revSeq;
+  const key = actKey(state.act);
   try {
     const data = await request("revisions", actParams());
+    if (seq !== revSeq || key !== actKey(state.act)) return;
     state.revisions = [...(data.revisions ?? [])].sort((a, b) => a.date.localeCompare(b.date));
     if (data.act) state.act = data.act;
     const first = state.revisions[0]?.date ?? "";
@@ -268,8 +385,12 @@ async function loadRevisions() {
     renderTimeline(null);
     await Promise.all([loadAsOf(), loadDiff()]);
   } catch (err) {
+    if (seq !== revSeq) return;
     $("#timeline").replaceChildren(h("li", { class: "state-text" }, err.message));
     renderAsOfError(err, loadRevisions);
+    $("#diff-summary").replaceChildren();
+    $("#diff-body").replaceChildren(errorState(err, loadRevisions));
+    $("#diff-body").setAttribute("aria-busy", "false");
   }
 }
 
@@ -293,12 +414,13 @@ function renderTimeline(servedDate) {
         class: "tl-stop",
         "data-date": r.date,
         "aria-pressed": served ? "true" : "false",
+        // Dates only on the track; source labels ("ЗРУ-683", "amended 2019-12-16") go to the tooltip and accessible name.
         "aria-label": `Revision of ${formatDate(r.date)}${r.label ? `, ${r.label}` : ""}, ${range}`,
+        title: `${formatDate(r.date)}${r.label ? ` · ${r.label}` : ""} · ${range}`,
         onclick: () => setAsOf({ date: r.date }),
       },
       h("span", { class: "tl-dot" }),
       h("span", { class: "tl-date" }, formatDate(r.date)),
-      h("span", { class: "tl-label" }, r.label || " "),
       h("span", { class: "tl-tag" }, pending ? "pending" : isCurrent ? "current" : " "),
     );
     const li = h("li", { class: ["tl-item", served && "is-served", isCurrent && "is-current", pending && "is-pending"].filter(Boolean).join(" ") }, btn);
@@ -319,6 +441,7 @@ function renderTimeline(servedDate) {
     return li;
   });
   list.replaceChildren(...items);
+  list.classList.toggle("is-dense", revs.length > 9);
   if (focusedDate) list.querySelector(`.tl-stop[data-date="${focusedDate}"]`)?.focus({ preventScroll: true });
   const servedEl = list.querySelector(".is-served");
   const scroller = list.parentElement;
@@ -341,12 +464,12 @@ function setAsOf({ date = state.date, article = state.article }) {
 }
 
 function syncAsOfControls() {
-  document.querySelectorAll("[data-date]").forEach((b) => {
+  document.querySelectorAll(".chip-btn[data-date]").forEach((b) => {
     const d = b.dataset.date === "today" ? today : b.dataset.date;
     b.setAttribute("aria-pressed", String(d === state.date));
   });
-  const label = normalizeArticle(state.article) ?? state.article;
-  document.querySelectorAll("[data-article]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.article === label)));
+  const key = articleKey(canonArticle(state.article));
+  document.querySelectorAll("[data-article]").forEach((b) => b.setAttribute("aria-pressed", String(articleKey(b.dataset.article) === key)));
 }
 
 function renderAsOfSkeleton() {
@@ -366,9 +489,15 @@ function metaRow(term, ...value) {
   return h("div", { class: "meta-row" }, h("dt", {}, term), h("dd", {}, value));
 }
 
+/** Short statuses read as a pill; long ones (eCFR: "unofficial editorial compilation (eCFR); the annual CFR is…") as text. */
+function textStatus(status) {
+  const s = status ?? "unknown";
+  return h("span", { class: s.length > 28 ? "status-text" : "pill" }, s);
+}
+
 function renderMeta(data) {
   const rev = data.revision_date;
-  const label = revisionLabel(rev);
+  const label = meaningfulLabel(revisionLabel(rev), rev);
   $("#asof-seal").replaceChildren(
     seal({
       ring: `REVISION ${dmy(rev)} · SHA-256 ${(data.snapshot_sha256 ?? "").slice(0, 16).toUpperCase()} · ${(data.act?.source ?? "").toUpperCase()} ${data.act?.act_id ?? ""} ·`,
@@ -387,13 +516,14 @@ function renderMeta(data) {
       h("dd", { class: "is-strong" }, formatDate(rev), label && h("span", { class: "pill pill-accent" }, label)),
     ),
     metaRow("Snapshot SHA-256", h("code", { class: "hash", title: data.snapshot_sha256 }, shortHash(data.snapshot_sha256)), miniCopy(data.snapshot_sha256, "SHA-256 hash")),
-    metaRow("Text status", h("span", { class: "pill" }, data.act?.official_status ?? "unknown")),
+    metaRow("Text status", textStatus(data.act?.official_status)),
     metaRow(
       "Source",
-      h("a", { class: "ext-link", href: data.source_url, target: "_blank", rel: "noopener noreferrer" }, `lex.uz, ред. ${dmy(rev)}`, icon("external"), h("span", { class: "sr-only" }, "(opens in a new tab)")),
+      h("a", { class: "ext-link", href: data.source_url, target: "_blank", rel: "noopener noreferrer" }, sourceLinkText(data), icon("external"), h("span", { class: "sr-only" }, "(opens in a new tab)")),
     ),
     metaRow("Retrieved", retrieved),
   );
+  if (data.attribution) $("#footer-attribution").textContent = data.attribution;
   $("#asof-citation").replaceChildren(
     h("p", { class: "citation-label" }, "Citation", miniCopy(data.citation ?? "", "Citation")),
     h("p", { class: "citation-text" }, data.citation ?? ""),
@@ -515,17 +645,24 @@ async function loadAsOf() {
   const seq = ++asOfSeq;
   syncAsOfControls();
   renderAsOfSkeleton();
-  const label = state.article ? normalizeArticle(state.article) ?? state.article : "";
+  const label = canonArticle(state.article);
   try {
     const data = await request("as_of", { ...actParams(), date: state.date, article: label });
     if (seq !== asOfSeq) return;
     rememberTitles(data);
     renderMeta(data);
-    renderBanner(data);
-    renderDoc(data);
     renderTimeline(data.revision_date);
     $("#asof").setAttribute("aria-busy", "false");
     const n = (data.provisions ?? []).length;
+    if (label && n === 0) {
+      // 200 with no text: the article did not exist yet on that date (article_status "not_yet_in_act"),
+      // or a status this page does not know; either way it is an answer, not a blank document.
+      $("#asof-banner").replaceChildren();
+      renderArticleAbsent(data, label);
+      return;
+    }
+    renderBanner(data);
+    renderDoc(data);
     $("#asof-status").textContent = `Showing the revision of ${formatDate(data.revision_date)} for ${formatDate(data.requested_date)}${data.article ? `, ${data.article}` : ""}: ${n} provisions.`;
   } catch (err) {
     if (seq !== asOfSeq) return;
@@ -537,18 +674,63 @@ async function loadAsOf() {
   }
 }
 
-/** An article filter that matches nothing is a meaningful answer (e.g. Article 27¹ in 2019), not a failure. */
-async function renderMissingArticle(label, err, seq) {
-  $("#asof-doc").replaceChildren(
-    emptyState({
-      title: `${label} is not in this revision`,
-      text: err.message,
-      actions: [
-        h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => setAsOf({ date: today }) }, "Read it in today’s text"),
-        h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { $("#article-input").value = ""; setAsOf({ article: "" }); } }, "Show the whole act"),
-      ],
-    }),
+const showWholeAct = () => {
+  $("#article-input").value = "";
+  setAsOf({ article: "" });
+};
+
+/** Decorative track: the requested date sits before the revision where the article first appears. */
+function absenceTrack(asked, first) {
+  const point = (cls, cap, date) => h("span", { class: `gap-pt ${cls}` }, h("span", { class: "gap-dot" }), h("span", { class: "gap-cap" }, cap), h("span", { class: "gap-date" }, date));
+  return h(
+    "div",
+    { class: "gap-track", "aria-hidden": "true" },
+    point("gap-asked", "asked", formatDate(asked)),
+    h("span", { class: "gap-line" }, h("span", { class: "gap-line-text" }, "not in the act yet")),
+    point("gap-first", "first appears", first ? formatDate(first) : "—"),
   );
+}
+
+/** 200 with an article filter and no provisions: article_status "not_yet_in_act" (or an unknown status). */
+function renderArticleAbsent(data, label) {
+  const name = data.article || label;
+  const asked = data.requested_date ?? state.date;
+  const first = data.article_first_revision;
+  const notYet = data.article_status === "not_yet_in_act";
+  const served = formatDate(data.revision_date);
+  const actions = [];
+  if (first) {
+    actions.push(
+      h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => setAsOf({ date: first, article: state.article }) }, `Open that revision`, icon("arrow-right")),
+      h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => compare(data.revision_date, first, name) }, `Compare ${served} → ${formatDate(first)}`),
+    );
+  }
+  actions.push(h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: showWholeAct }, "Show the whole act"));
+
+  const title = notYet ? `${name} did not exist on ${formatDate(asked)}` : `${name} has no text in this revision`;
+  const text = first
+    ? `It first appears in the revision of ${formatDate(first)}. The revision in force on ${formatDate(asked)} is the one of ${served}, which does not contain it.`
+    : `The revision in force on ${formatDate(asked)} (${served}) does not contain it${data.article_status && !notYet ? ` (article_status: ${data.article_status})` : ""}.`;
+
+  $("#asof-doc").replaceChildren(
+    h(
+      "div",
+      { class: "state state-absent fade-in", role: "status" },
+      notYet && absenceTrack(asked, first),
+      h("p", { class: "state-title" }, title),
+      h("p", { class: "state-text" }, text),
+      h("div", { class: "state-actions" }, actions),
+      notYet && h("p", { class: "state-code" }, `article_status: not_yet_in_act · article_first_revision: ${first ?? "null"}`),
+    ),
+  );
+  $("#asof-status").textContent = `${title}.${first ? ` It first appears in the revision of ${formatDate(first)}.` : ""}`;
+}
+
+/** 404 for an article filter: the article is in no known revision (or was removed); show the act's metadata anyway. */
+async function renderMissingArticle(label, err, seq) {
+  const actions = [h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: showWholeAct }, "Show the whole act")];
+  if (state.date !== today) actions.unshift(h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => setAsOf({ date: today }) }, "Try today’s text"));
+  $("#asof-doc").replaceChildren(emptyState({ title: `${label} is not in this revision`, text: err.message, actions }));
   $("#asof-status").textContent = `${label} is not in the revision in force on ${formatDate(state.date)}.`;
   try {
     const whole = await request("as_of", { ...actParams(), date: state.date });
@@ -574,13 +756,13 @@ function initAsOfControls() {
     b.addEventListener("click", () => setAsOf({ date: b.dataset.date === "today" ? today : b.dataset.date })),
   );
   const input = $("#article-input");
-  input.value = state.article ? articleNumber(normalizeArticle(state.article) ?? state.article) : "";
+  // The act is not known yet: show the URL value as given; renderArticleChips/loadAsOf normalise it per source.
+  input.value = state.article ? articleNumber(state.article) : "";
   let t;
   const apply = () => {
     window.clearTimeout(t);
-    const raw = input.value.trim();
-    const label = raw ? normalizeArticle(raw) ?? raw : "";
-    if (label !== (normalizeArticle(state.article) ?? state.article)) setAsOf({ article: label });
+    const label = canonArticle(input.value);
+    if (articleKey(label) !== articleKey(canonArticle(state.article))) setAsOf({ article: label });
   };
   input.addEventListener("input", () => {
     window.clearTimeout(t);
@@ -590,18 +772,9 @@ function initAsOfControls() {
     if (e.key === "Enter") apply();
   });
   input.addEventListener("search", apply);
-  document.querySelectorAll("[data-article]").forEach((b) =>
-    b.addEventListener("click", () => {
-      input.value = b.dataset.article ? articleNumber(b.dataset.article) : "";
-      setAsOf({ article: b.dataset.article });
-    }),
-  );
   $("#act-select").addEventListener("change", (e) => {
-    state.act = state.acts[Number(e.target.value)];
-    state.diffFrom = "";
-    state.diffTo = "";
-    state.titles.clear();
-    loadRevisions();
+    const act = state.acts[Number(e.target.value)];
+    if (act) switchAct(act);
   });
 }
 
@@ -756,25 +929,46 @@ function initDiffControls() {
 
 /* ---------------------------------------------------------------- verify */
 
+/** Each example names its act: a quote is only meaningful against the act it was taken from. */
 const EXAMPLES = {
   outdated: {
+    act: "lexuz:4396428",
     quote: "обработке персональных данных физическим лицом в личных, бытовых целях и не связанной с его профессиональной или коммерческой деятельностью;",
     date: "",
   },
-  current: { quote: "Обязательному хранению на территории Республики Узбекистан подлежат следующие персональные данные:", date: "" },
+  current: { act: "lexuz:4396428", quote: "Обязательному хранению на территории Республики Узбекистан подлежат следующие персональные данные:", date: "" },
   invented: {
+    act: "lexuz:4396428",
     quote:
       "Персональные данные граждан Республики Узбекистан подлежат обязательному хранению исключительно на серверах, расположенных на территории Республики Узбекистан, с 1 января 2019 года.",
     date: "2020-01-01",
   },
+  // 12 CFR 1026.52(b)(1)(ii)(A): the safe-harbor penalty fee was $29 in the revision in force on 2021-06-01 (2020-01-01).
+  "ecfr-outdated": { act: "ecfr:12:1026.52", quote: "(A) $29", date: "2021-06-01" },
+  // 12 CFR 1026.52(b)(1)(ii) as of the 2024-05-14 revision (current text served by eCFR).
+  "ecfr-current": {
+    act: "ecfr:12:1026.52",
+    quote: "A card issuer may impose a fee for a late payment on an account if the dollar amount of the fee does not exceed $8.",
+    date: "",
+  },
 };
+
+const VERIFY_DEFAULT_ACT = STORY_ACT_KEY;
 
 const STATUS_UI = {
   current: { tone: "success", icon: "check-circle", title: "Current", sub: "The quote matches the text in force today." },
   accurate_then_amended: { tone: "warning", icon: "history", title: "Outdated quote", sub: "It was the law once. The text has been amended since." },
   repealed: { tone: "danger", icon: "x-circle", title: "Repealed", sub: "The article it comes from no longer exists." },
   never_matched: { tone: "neutral", icon: "help-circle", title: "Not found in any revision", sub: "No checked revision contains this text. It may be paraphrased or invented." },
+  wrong_date: { tone: "warning", icon: "alert", title: "Wrong date", sub: "The text is real, but it was not the law on the date the answer claims." },
 };
+
+/** Statuses added to the API later still render: neutral badge, the raw status, and the server's explanation. */
+function statusUi(status) {
+  if (STATUS_UI[status]) return STATUS_UI[status];
+  const words = String(status ?? "unknown").replace(/_/g, " ");
+  return { tone: "neutral", icon: "help-circle", title: words.charAt(0).toUpperCase() + words.slice(1), sub: "A status this page has no description for; the explanation below comes from the server." };
+}
 
 function renderVerifyIdle() {
   $("#verify-result").replaceChildren(
@@ -802,8 +996,26 @@ function verifyMetaItem(title, ...value) {
   return h("div", {}, h("p", { class: "result-section-title" }, title), h("div", {}, value));
 }
 
-function renderVerifyResult(r) {
-  const ui = STATUS_UI[r.status] ?? STATUS_UI.never_matched;
+/** Open a revision of the act a verify result belongs to: switches the explorer's act when needed. */
+function openInExplorer(act, { date, article = "", from = "", to = "" }, target) {
+  const scroll = () => $(target).scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const known = state.acts.find((a) => actKey(a) === actKey(act)) ?? act;
+  if (actKey(known) !== actKey(state.act)) {
+    switchAct(known, { date: date ?? state.date, article, from, to });
+    scroll();
+    return;
+  }
+  if (from && to) {
+    compare(from, to);
+    return;
+  }
+  $("#article-input").value = articleInputValue(article);
+  setAsOf({ date, article });
+  scroll();
+}
+
+function renderVerifyResult(r, act) {
+  const ui = statusUi(r.status);
   const m = r.matched;
   const meta = h(
     "div",
@@ -842,14 +1054,22 @@ function renderVerifyResult(r) {
     );
   }
 
+  const resultAct = r.act ?? act;
   const actions = [];
   if (m?.revision_date && m.article) {
     actions.push(
-      h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { $("#article-input").value = articleNumber(m.article); setAsOf({ date: m.revision_date, article: m.article }); $("#explore").scrollIntoView(); } }, `Open ${m.article}, ${formatDate(m.revision_date)}`),
+      h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => openInExplorer(resultAct, { date: m.revision_date, article: m.article }, "#explore") }, `Open ${m.article}, ${formatDate(m.revision_date)}`),
     );
   }
-  if (r.status === "accurate_then_amended" && m && r.current) {
-    actions.push(h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => compare(m.revision_date, r.current.revision_date) }, "Compare revisions", icon("arrow-right")));
+  if (m?.revision_date && r.current?.revision_date && m.revision_date !== r.current.revision_date) {
+    actions.push(
+      h(
+        "button",
+        { type: "button", class: "btn btn-ghost btn-sm", onclick: () => openInExplorer(resultAct, { from: m.revision_date, to: r.current.revision_date }, "#diff") },
+        "Compare revisions",
+        icon("arrow-right"),
+      ),
+    );
   }
 
   $("#verify-result").replaceChildren(
@@ -862,11 +1082,67 @@ function renderVerifyResult(r) {
         h("div", { class: "status-icon" }, icon(ui.icon)),
         h("div", {}, h("p", { class: "result-kicker" }, `status: ${r.status}`), h("h3", { class: "result-title", id: "verify-result-title" }, ui.title), h("p", { class: "result-sub" }, ui.sub)),
       ),
-      h("div", { class: "result-body" }, h("p", { class: "result-expl" }, r.explanation ?? ""), meta, sections, actions.length > 0 && h("div", { class: "result-actions" }, actions), h("p", { class: "small muted" }, r.disclaimer ?? "")),
+      h(
+        "div",
+        { class: "result-body" },
+        resultAct && h("p", { class: "result-act" }, `${sourceName(resultAct.source, r.attribution)} ${resultAct.act_id} · ${resultAct.title ?? ""}`),
+        h("p", { class: "result-expl" }, r.explanation ?? ""),
+        meta,
+        sections,
+        actions.length > 0 && h("div", { class: "result-actions" }, actions),
+        h("p", { class: "small muted" }, r.disclaimer ?? ""),
+      ),
     ),
   );
   announce(`Result: ${ui.title}. ${r.explanation ?? ""}`);
 }
+
+/** The verify panel's own act (independent of the explorer). Before /api/acts answers, the story act is assumed. */
+const verifyAct = () => {
+  const select = $("#verify-act");
+  const act = state.acts[Number(select.value)];
+  if (act) return act;
+  const [source, ...id] = VERIFY_DEFAULT_ACT.split(":");
+  return { source, act_id: id.join(":"), lang: "ru", title: "О персональных данных" };
+};
+
+function updateVerifyHint() {
+  const act = verifyAct();
+  const lang = { ru: "Russian", uz: "Uzbek", en: "English" }[act.lang] ?? act.lang;
+  $("#verify-quote-hint").textContent = `${lang ? `${lang} text` : "Text"} from ${act.title} (${sourceName(act.source)} ${act.act_id}).`;
+  $("#verify-quote").lang = act.lang ?? "";
+}
+
+/** Fill the verify act list; examples for acts the server does not list are disabled, not silently sent to another act. */
+function initVerifyActs() {
+  const select = $("#verify-act");
+  if (!state.acts.length) {
+    select.replaceChildren(h("option", {}, "Acts unavailable"));
+    select.disabled = true;
+  } else {
+    select.replaceChildren(...state.acts.map((a, i) => h("option", { value: String(i) }, actOptionText(a))));
+    select.value = String(Math.max(0, actIndex(VERIFY_DEFAULT_ACT)));
+    select.disabled = state.acts.length < 2;
+  }
+  document.querySelectorAll("[data-example]").forEach((b) => {
+    const missing = actIndex(EXAMPLES[b.dataset.example].act) < 0;
+    b.disabled = missing;
+    b.title = missing ? "This act is not available from the current data source." : "";
+  });
+  // A visible reason when a whole group is unavailable (e.g. eCFR examples with the offline lex.uz-only data).
+  document.querySelectorAll(".example-group").forEach((g) => {
+    const off = [...g.querySelectorAll("[data-example]")].every((b) => b.disabled);
+    g.querySelector(".example-note")?.remove();
+    if (off && state.acts.length) g.append(h("p", { class: "example-note" }, "This act is not in the current data source."));
+  });
+  updateVerifyHint();
+}
+
+/** At least two words and five letters/digits: "(A) $29" is a real quote, "ok" is not. */
+const quoteLongEnough = (text) => {
+  const t = normalizeText(text);
+  return t.split(" ").filter(Boolean).length >= 2 && t.replace(/[^\p{L}\p{N}$€£%§]/gu, "").length >= 3;
+};
 
 function initVerify() {
   const form = $("#verify-form");
@@ -875,18 +1151,24 @@ function initVerify() {
   const submit = $("#verify-submit");
   const error = $("#verify-quote-error");
   quote.value = EXAMPLES.outdated.quote;
+  $("#verify-act").addEventListener("change", () => {
+    updateVerifyHint();
+    document.querySelectorAll("[data-example]").forEach((x) => x.setAttribute("aria-pressed", "false"));
+  });
+  // Examples name their act; they stay disabled until /api/acts says which acts exist.
+  document.querySelectorAll("[data-example]").forEach((b) => (b.disabled = true));
+  updateVerifyHint();
 
   const setInvalid = (invalid) => {
     quote.setAttribute("aria-invalid", String(invalid));
     error.hidden = !invalid;
   };
   quote.addEventListener("input", () => {
-    if (quote.getAttribute("aria-invalid") === "true" && normalizeText(quote.value).split(" ").length >= 3) setInvalid(false);
+    if (quote.getAttribute("aria-invalid") === "true" && quoteLongEnough(quote.value)) setInvalid(false);
   });
 
   const run = async () => {
-    const text = normalizeText(quote.value);
-    if (text.split(" ").filter(Boolean).length < 3) {
+    if (!quoteLongEnough(quote.value)) {
       setInvalid(true);
       quote.focus();
       return;
@@ -897,10 +1179,11 @@ function initVerify() {
     submit.disabled = true;
     submit.querySelector(".btn-label").textContent = "Checking…";
     renderVerifyLoading();
+    const act = verifyAct();
     try {
-      const body = { source: state.act?.source ?? "lexuz", act: state.act?.act_id ?? "4396428", quote: quote.value.trim() };
+      const body = { source: act.source, act: act.act_id, quote: quote.value.trim() };
       if (date.value) body.date = date.value;
-      renderVerifyResult(await request("verify", null, body));
+      renderVerifyResult(await request("verify", null, body), act);
     } catch (err) {
       $("#verify-result").replaceChildren(h("div", { class: "result-card" }, errorState(err, run)));
       announce(`Error: ${err.message}`);
@@ -918,6 +1201,10 @@ function initVerify() {
   document.querySelectorAll("[data-example]").forEach((b) =>
     b.addEventListener("click", () => {
       const ex = EXAMPLES[b.dataset.example];
+      const i = actIndex(ex.act);
+      if (i < 0) return;
+      $("#verify-act").value = String(i);
+      updateVerifyHint();
       quote.value = ex.quote;
       date.value = ex.date;
       document.querySelectorAll("[data-example]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
