@@ -26,7 +26,17 @@ from tahrir.sources.ecfr import ECFRSource
 from tahrir.sources.lexuz import LexUzSource
 from tahrir.store import SnapshotStore
 
-WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+
+def _web_dir() -> Path:
+    """Demo page location: $TAHRIR_WEB_DIR, ./web (installed package run from the repo), or the source checkout."""
+    candidates = [os.environ.get("TAHRIR_WEB_DIR"), Path.cwd() / "web", Path(__file__).resolve().parent.parent / "web"]
+    for c in candidates:
+        if c and (Path(c) / "index.html").exists():
+            return Path(c)
+    return Path(__file__).resolve().parent.parent / "web"
+
+
+WEB_DIR = _web_dir()
 
 INSTRUCTIONS = (
     "Tahrir returns the text of a law as it stood on a given date, with the revision actually served, a content hash "
