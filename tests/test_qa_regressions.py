@@ -16,7 +16,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from tahrir import server
-from tahrir.engine import Tahrir, align_paragraphs, normalize_article
+from tahrir.engine import Tahrir, TahrirError, align_paragraphs, normalize_article
 from tahrir.sources.ecfr import ECFRSource
 from tahrir.store import SnapshotStore
 from tests.fakes import LEXUZ_ACT_ID, make_ecfr_source, make_lexuz_source
@@ -62,45 +62,51 @@ def _ecfr_engine(tmp_path: Path) -> Tahrir:
 # ---------------------------------------------------------------- BUG 1: eCFR sections dated 2016-12-31
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: engine passes revision date 2016-12-31 to ECFRSource.snapshot, "
-    "which rejects dates before 2017-01-01 (ecfr.py:590, engine.py:608)",
-)
+# Fixed: ECFRSource.snapshot serves a pre-2017 revision date from the 2017-01-01 text (ecfr.py snapshot()).
 async def test_ecfr_section_first_dated_2016_12_31_is_readable_as_of_2024(tmp_path: Path) -> None:
     eng = _ecfr_engine(tmp_path)
     result = await eng.as_of("ecfr", "17:240.10b-5", "2024-01-01")
     assert result["revision_date"] == "2016-12-31"
     assert any("artifice to defraud" in p["text"] for p in result["provisions"])
+    assert any("earliest eCFR point-in-time text (2017-01-01)" in n for n in result["notes"])
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: same root cause; revisions() calls _current() and fails")
+async def test_ecfr_as_of_on_the_2016_12_31_revision_date_itself(tmp_path: Path) -> None:
+    eng = _ecfr_engine(tmp_path)
+    result = await eng.as_of("ecfr", "17:240.10b-5", "2016-12-31")
+    assert result["revision_date"] == "2016-12-31" and result["provisions"]
+    with pytest.raises(TahrirError) as exc:
+        await eng.as_of("ecfr", "17:240.10b-5", "2016-06-01")
+    assert exc.value.code == "before_history"
+
+
 async def test_ecfr_revisions_endpoint_for_never_amended_section(tmp_path: Path) -> None:
     eng = _ecfr_engine(tmp_path)
     result = await eng.revisions("ecfr", "17:240.10b-5")
     assert [r["date"] for r in result["revisions"]] == ["2016-12-31"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: verify iterates past revisions incl. 2016-12-31 and the "
-    "before_history error is not caught in that loop (engine.py:876-879)",
-)
 async def test_ecfr_verify_never_amended_section(tmp_path: Path) -> None:
     eng = _ecfr_engine(tmp_path)
     result = await eng.verify("ecfr", "17:240.10b-5", "To employ any device, scheme, or artifice to defraud")
     assert result["status"] == "current"
 
 
+async def test_ecfr_never_amended_section_changes_cite_and_diff(tmp_path: Path) -> None:
+    eng = _ecfr_engine(tmp_path)
+    changes = await eng.changes_since("ecfr", "17:240.10b-5", "2017-06-01")
+    assert changes["changes"] == [] and changes["truncated"] is False
+    cited = await eng.cite("ecfr", "17:240.10b-5", "240.10b-5(a)", "2020-01-01")
+    assert "artifice to defraud" in cited["quote"] and cited["revision_date"] == "2016-12-31"
+    diff = await eng.diff("ecfr", "17:240.10b-5", "2017-01-01", "2024-01-01")
+    assert diff["articles"] == [] and diff["summary"]["changed"] == 0
+
+
 # ---------------------------------------------------------------- BUG 2: diff pairs paragraphs by position
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: align_paragraphs pairs the k-th removed with the k-th added "
-    "paragraph, so an inserted paragraph turns a near-identical one into removed+added "
-    "(engine.py:219-235); seen live on 12:1026.52(b) 2017-01-01 -> 2024-06-01",
-)
+# Fixed: align_paragraphs pairs replaced paragraphs by similarity (engine.py _pair_replaced); seen live on
+# 12:1026.52(b) 2017-01-01 -> 2024-06-01.
 def test_align_paragraphs_inserted_paragraph_does_not_hide_a_small_change() -> None:
     before = ["(1) Intro.", "(2) Prohibited fees - (i) Fees that exceed dollar amount associated with violation."]
     after = [
@@ -108,8 +114,25 @@ def test_align_paragraphs_inserted_paragraph_does_not_hide_a_small_change() -> N
         "(E) A smaller card issuer may impose a fee for a late payment of not more than eight dollars.",
         "(2) Prohibited fees—(i) Fees that exceed dollar amount associated with violation.",
     ]
-    ops = [p["op"] for p in align_paragraphs(before, after)]
-    assert sorted(ops) == ["added", "changed"], ops
+    result = align_paragraphs(before, after)
+    assert [p["op"] for p in result] == ["added", "changed"], result
+    assert result[1]["before"] == before[1] and result[1]["after"] == after[2]
+
+
+def test_align_paragraphs_pairs_never_cross() -> None:
+    before = ["Alpha rule about fees applies.", "Beta rule about records applies."]
+    after = ["Beta rule about records applies now.", "Alpha rule about fees applies now."]
+    ops = align_paragraphs(before, after)
+    changed = [(o["before"], o["after"]) for o in ops if o["op"] == "changed"]
+    assert len(changed) == 1  # a swap cannot be shown as two crossing "changed" pairs
+    assert sorted(o["op"] for o in ops) == ["added", "changed", "removed"]
+
+
+def test_align_paragraphs_large_block_falls_back_to_position() -> None:
+    before = [f"Paragraph number {i} of the old text." for i in range(60)]
+    after = [f"Paragraph number {i} of the new text!" for i in range(60)]
+    ops = align_paragraphs(before, after)
+    assert len(ops) == 60 and all(o["op"] == "changed" for o in ops)
 
 
 # ---------------------------------------------------------------- article labels (pass)
@@ -202,3 +225,54 @@ def test_rate_limit_cannot_be_bypassed_with_spoofed_forwarded_for(
     client = TestClient(server.create_app())
     codes = [client.get("/api/acts", headers={"X-Forwarded-For": f"10.0.0.{i}"}).status_code for i in range(5)]
     assert 429 in codes
+
+
+# ---------------------------------------------------------------- engine over the saved Reg Z eCFR responses
+
+
+def _reg_z_engine(tmp_path: Path) -> Tahrir:
+    from tests.test_ecfr import make_source, reg_z_handler
+
+    return Tahrir({"ecfr": make_source(reg_z_handler)}, SnapshotStore(tmp_path / "regz.sqlite"), today=lambda: TODAY)
+
+
+async def test_reg_z_diff_shows_prohibited_fees_as_changed(tmp_path: Path) -> None:
+    """Regression (QA m1) on real data: '(2) Prohibited fees' differs only by ' - ' vs an em dash."""
+    eng = _reg_z_engine(tmp_path)
+    res = await eng.diff("ecfr", "12:1026.52", "2021-06-01", "2024-06-01", article="1026.52(b)")
+    paragraphs = res["articles"][0]["paragraphs"]
+    prohibited = [p for p in paragraphs if "Prohibited fees" in (p.get("before") or p.get("after") or "")]
+    assert [p["op"] for p in prohibited] == ["changed"]
+
+
+async def test_sub_paragraph_article_filter(tmp_path: Path) -> None:
+    """QA m3: '1026.52(b)(1)' selects the provisions under that designator path."""
+    eng = _reg_z_engine(tmp_path)
+    res = await eng.as_of("ecfr", "12:1026.52", "2024-06-01", "1026.52(b)(1)")
+    anchors = [p["anchor"] for p in res["provisions"]]
+    assert res["article"] == "§ 1026.52(b)(1)" and res["article_status"] == "found"
+    assert anchors and all(a.startswith("1026.52(b)(1)") for a in anchors)
+    cited = await eng.cite("ecfr", "12:1026.52", "§ 1026.52(b)(1)(ii)(A)", "2024-06-01")
+    assert cited["article"] == "§ 1026.52(b)(1)(ii)(A)" and cited["quote"] == "(A) $32;"
+    diff = await eng.diff("ecfr", "12:1026.52", "2021-06-01", "2024-06-01", article="1026.52(b)(1)")
+    assert [a["article"] for a in diff["articles"]] == ["§ 1026.52(b)"]  # diffed as part of its article
+    with pytest.raises(TahrirError) as exc:
+        await eng.as_of("ecfr", "12:1026.52", "2024-06-01", "1026.52(b)(9)")
+    assert exc.value.code == "not_found"
+
+
+# ---------------------------------------------------------------- cite before an article existed
+
+
+async def test_cite_article_not_yet_in_act_names_its_first_revision(tmp_path: Path) -> None:
+    """QA m4: cite reports the same fact as law_as_of's not_yet_in_act instead of an opaque not_found."""
+    eng = Tahrir({"lexuz": make_lexuz_source()}, SnapshotStore(tmp_path / "c.sqlite"), today=lambda: TODAY)
+    with pytest.raises(TahrirError) as exc:
+        await eng.cite("lexuz", LEXUZ_ACT_ID, "Статья 27¹", "2020-01-01")
+    assert exc.value.code == "not_found"
+    assert "first appears in revision 2021-04-21" in exc.value.message
+    with pytest.raises(TahrirError) as unknown:
+        await eng.cite("lexuz", LEXUZ_ACT_ID, "Статья 99", "2020-01-01")
+    assert "Available articles" in unknown.value.message
+    ok = await eng.cite("lexuz", LEXUZ_ACT_ID, "27-1", "2022-01-01")
+    assert ok["revision_date"] == "2021-04-21"

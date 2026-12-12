@@ -11,12 +11,12 @@ from collections import deque
 from collections.abc import Callable
 from itertools import islice
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from starlette.applications import Starlette
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
@@ -114,8 +114,83 @@ mcp = MCPServer(
 )
 
 
+# Tool results: the full dict always goes to structuredContent. The text content is compact JSON by default, because
+# many MCP clients show the model only text content (results are size-capped: as_of 12k chars, diff 16k chars).
+# TAHRIR_TEXT_CONTENT=summary sends a 1-3 line summary instead, for clients that read structuredContent.
+ToolResult = Annotated[CallToolResult, dict[str, Any]]
+SUMMARY_MAX_CHARS = 600
+
+
+def _clip(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 3].rstrip() + "..."
+
+
+def _revs(items: list[dict[str, Any]], limit: int = 3) -> str:
+    dates = [str(r.get("date")) for r in items]
+    return ", ".join(dates[:limit]) + (f" (+{len(dates) - limit} more)" if len(dates) > limit else "")
+
+
+def summarize(tool: str, data: dict[str, Any]) -> str:
+    """Short human-readable summary of a tool result (the text content of the MCP result)."""
+    act = data.get("act") or {}
+    if tool == "search_acts":
+        acts = data.get("acts") or []
+        shown = "; ".join(f"{a['source']}:{a['act_id']} {a['title']}" for a in acts[:3])
+        more = f" (+{len(acts) - 3} more)" if len(acts) > 3 else ""
+        lines = [f"{len(acts)} act(s) found" + (f": {shown}{more}" if acts else ".")]
+    elif tool == "law_as_of":
+        lines = [f"{data['citation']}: revision {data['revision_date']} served for {data['requested_date']}."]
+        if data.get("article_status") == "not_yet_in_act":
+            lines.append(
+                f"Article {data['article']} is not in the act on that date; it first appears in revision "
+                f"{data['article_first_revision']}."
+            )
+        else:
+            lines.append(
+                f"{len(data['provisions'])} provision(s)"
+                + (" (truncated)" if data.get("truncated") else "")
+                + (f"; later revisions: {_revs(data['later_revisions'])}" if data.get("later_revisions") else "")
+                + "."
+            )
+    elif tool == "law_diff":
+        s = data["summary"]
+        lines = [
+            f"{act.get('title', '')}: {data['from']['revision_date']} -> {data['to']['revision_date']}: "
+            f"{s['added']} added, {s['removed']} removed, {s['changed']} changed, "
+            f"{s['unchanged']} unchanged article(s)."
+        ]
+        if data.get("truncated"):
+            omitted = data.get("omitted_articles") or []
+            lines.append(
+                f"Truncated: {len(omitted)} article(s) omitted ({', '.join(omitted[:8])}"
+                + (", ..." if len(omitted) > 8 else "")
+                + "); call law_diff with article=<label> for each."
+            )
+    elif tool == "changes_since":
+        changes = data.get("changes") or []
+        listed = ", ".join(f"{c['revision']['date']} ({len(c['articles_changed'])} article(s))" for c in changes[:5])
+        lines = [f"{len(changes)} revision(s) after {data['since']}" + (f": {listed}" if changes else ".")]
+        if data.get("note"):
+            lines.append(str(data["note"]))
+    elif tool == "cite":
+        lines = [f'{data["citation"]}: "{_clip(data["quote"], 300)}"']
+    else:  # verify_citation
+        lines = [f"{data['status']}: {data['explanation']}"]
+    lines.append("Full result in structuredContent.")
+    return _clip(" ".join(lines[:-1]), SUMMARY_MAX_CHARS) + "\n" + lines[-1]
+
+
+def _result(tool: str, data: dict[str, Any]) -> CallToolResult:
+    if os.environ.get("TAHRIR_TEXT_CONTENT", "json").strip().lower() != "summary":
+        text = json.dumps(data, ensure_ascii=False)
+    else:
+        text = summarize(tool, data)
+    return CallToolResult(content=[TextContent(type="text", text=text)], structured_content=data)
+
+
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def search_acts(query: str = "", source: str | None = None) -> dict[str, Any]:
+async def search_acts(query: str = "", source: str | None = None) -> ToolResult:
     """Find legal acts Tahrir can serve. Returns act ids to pass to the other tools.
 
     query: words from the act title (Russian, Uzbek or English); empty lists the curated catalog.
@@ -123,13 +198,13 @@ async def search_acts(query: str = "", source: str | None = None) -> dict[str, A
     For eCFR an act id is "<title>:<section>", e.g. "17:240.10b-5".
     """
     try:
-        return await engine().list_acts(query or None, source)
+        return _result("search_acts", await engine().list_acts(query or None, source))
     except TahrirError as exc:
         raise _tool_error(exc) from exc
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def law_as_of(source: str, act_id: str, date: str, article: str | None = None) -> dict[str, Any]:
+async def law_as_of(source: str, act_id: str, date: str, article: str | None = None) -> ToolResult:
     """Text of an act exactly as it stood on `date` (YYYY-MM-DD), optionally one article (e.g. "Статья 27¹", "27-1").
 
     Returns the revision actually served, later revisions (the text changed after that date), pending revisions,
@@ -137,49 +212,55 @@ async def law_as_of(source: str, act_id: str, date: str, article: str | None = N
     question is about, not today, when the question concerns the past.
     """
     try:
-        return await engine().as_of(source, act_id, date, article)
+        return _result("law_as_of", await engine().as_of(source, act_id, date, article))
     except TahrirError as exc:
         raise _tool_error(exc) from exc
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def law_diff(
-    source: str, act_id: str, date_from: str, date_to: str, article: str | None = None
-) -> dict[str, Any]:
-    """What changed in an act between two dates: articles added, removed or changed, with word-level segments."""
-    try:
-        return await engine().diff(source, act_id, date_from, date_to, article)
-    except TahrirError as exc:
-        raise _tool_error(exc) from exc
+async def law_diff(source: str, act_id: str, date_from: str, date_to: str, article: str | None = None) -> ToolResult:
+    """What changed in an act between two dates: articles added, removed or changed, with word-level segments.
 
-
-@mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def changes_since(source: str, act_id: str, date: str) -> dict[str, Any]:
-    """Revisions of an act published after `date`, each with the list of articles it changed."""
-    try:
-        return await engine().changes_since(source, act_id, date)
-    except TahrirError as exc:
-        raise _tool_error(exc) from exc
-
-
-@mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def cite(source: str, act_id: str, article: str, date: str) -> dict[str, Any]:
-    """Verbatim quote of one article as of `date`, with citation string, source URL and sha256 hashes."""
-    try:
-        return await engine().cite(source, act_id, article, date)
-    except TahrirError as exc:
-        raise _tool_error(exc) from exc
-
-
-@mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def verify_citation(source: str, act_id: str, quote: str, claimed_date: str | None = None) -> dict[str, Any]:
-    """Check a legal quote (e.g. from an AI answer) against the act's revisions.
-
-    status: "current" (still in force verbatim), "accurate_then_amended" (correct at claimed_date but changed since),
-    "repealed" (its article no longer exists), "never_matched" (not found in any revision checked).
+    Large diffs are capped: `truncated` is true and `omitted_articles` lists the changed articles left out; call
+    law_diff again with `article` set to one of them.
     """
     try:
-        return await engine().verify(source, act_id, quote, claimed_date)
+        return _result("law_diff", await engine().diff(source, act_id, date_from, date_to, article))
+    except TahrirError as exc:
+        raise _tool_error(exc) from exc
+
+
+@mcp.tool(annotations=READ_ONLY, structured_output=True)
+async def changes_since(source: str, act_id: str, date: str) -> ToolResult:
+    """Revisions of an act published after `date`, each with the list of articles it changed."""
+    try:
+        return _result("changes_since", await engine().changes_since(source, act_id, date))
+    except TahrirError as exc:
+        raise _tool_error(exc) from exc
+
+
+@mcp.tool(annotations=READ_ONLY, structured_output=True)
+async def cite(source: str, act_id: str, article: str, date: str) -> ToolResult:
+    """Verbatim quote of one article as of `date`, with citation string, source URL and sha256 hashes."""
+    try:
+        return _result("cite", await engine().cite(source, act_id, article, date))
+    except TahrirError as exc:
+        raise _tool_error(exc) from exc
+
+
+@mcp.tool(annotations=READ_ONLY, structured_output=True)
+async def verify_citation(source: str, act_id: str, quote: str, claimed_date: str | None = None) -> ToolResult:
+    """Check a legal quote (e.g. from an AI answer) against the act's revisions.
+
+    status: "current" (found in the current text; if claimed_date is given and the revision in force then differs,
+    the explanation says so), "accurate_then_amended" (found in the revision in force on claimed_date, or in some
+    past revision when no date is given, but changed since), "wrong_date" (claimed_date given: the quote is found in
+    other past revisions but not in the one in force on claimed_date, nor in the current text), "repealed" (its
+    article no longer exists), "never_matched" (not found in any revision checked). `checked_revisions` lists the
+    revisions actually compared; `matching_revisions` is a subset of it.
+    """
+    try:
+        return _result("verify_citation", await engine().verify(source, act_id, quote, claimed_date))
     except TahrirError as exc:
         raise _tool_error(exc) from exc
 
@@ -236,7 +317,10 @@ async def api_as_of(request: Request) -> Response:
 async def api_diff(request: Request) -> Response:
     return await _run(
         lambda: engine().diff(
-            _q(request, "source"), _q(request, "act"), _q(request, "from"), _q(request, "to"),
+            _q(request, "source"),
+            _q(request, "act"),
+            _q(request, "from"),
+            _q(request, "to"),
             _q(request, "article", False),
         )
     )

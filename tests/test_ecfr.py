@@ -211,9 +211,9 @@ async def test_snapshot_as_of_old_and_current() -> None:
 async def test_snapshot_before_history() -> None:
     calls: list[httpx.Request] = []
     async with make_source(reg_z_handler, calls) as src:
-        with pytest.raises(SourceError, match="^before_history: eCFR history starts 2017-01-01"):
+        with pytest.raises(SourceError, match="^before_history: section 1026.52 first appears in eCFR on 2017-01-01"):
             await src.snapshot(REG_Z, date(2016, 12, 31))
-    assert calls == [], "rejected before any request"
+    assert all("/full/" not in c.url.path for c in calls), "no text is fetched for a date before the first version"
 
 
 VERSIONS_10B5 = {
@@ -254,6 +254,43 @@ async def test_snapshot_clamps_pre_2017_version_to_history_start() -> None:
     assert any("earliest eCFR point-in-time text" in n for n in snap.notes)
 
 
+async def test_snapshot_on_pre_2017_revision_date_is_served_from_history_start() -> None:
+    """Regression (QA B1): the engine asks for the revision date itself (2016-12-31); it must be served."""
+    xml = b'<DIV8 N="240.10b-5" TYPE="SECTION"><HEAD>\xc2\xa7 240.10b-5 Employment.</HEAD><P>(a) To employ.</P></DIV8>'
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/versions/" in request.url.path:
+            return _json(VERSIONS_10B5)
+        seen.append(request.url.path)
+        return _xml(xml)
+
+    async with make_source(handler) as src:
+        snap = await src.snapshot("17:240.10b-5", date(2016, 12, 31))
+        with pytest.raises(SourceError, match="^before_history: section 240.10b-5 first appears in eCFR on 2016-12-31"):
+            await src.snapshot("17:240.10b-5", date(2016, 12, 30))
+    assert seen == ["/api/versioner/v1/full/2017-01-01/title-17.xml"]
+    assert snap.revision_date == date(2016, 12, 31) and snap.requested_date == date(2016, 12, 31)
+    assert any("served from the earliest eCFR point-in-time text (2017-01-01)" in n for n in snap.notes)
+
+
+async def test_snapshot_pre_2017_date_rejected_when_section_changed_before_history_start() -> None:
+    """A pre-2017 date can only use the 2017-01-01 text if no other version took effect in between."""
+    payload = json.loads(json.dumps(VERSIONS_10B5))
+    payload["content_versions"].append(
+        dict(payload["content_versions"][0], date="2017-01-01", amendment_date="2017-01-01", issue_date="2017-01-01")
+    )
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _json(payload)
+
+    async with make_source(handler, calls) as src:
+        with pytest.raises(SourceError, match="^before_history: eCFR point-in-time text starts 2017-01-01"):
+            await src.snapshot("17:240.10b-5", date(2016, 12, 31))
+    assert all("/full/" not in c.url.path for c in calls)
+
+
 async def test_snapshot_of_removed_section_is_empty_with_note() -> None:
     payload = json.loads(json.dumps(VERSIONS_10B5))
     removed = dict(
@@ -277,6 +314,11 @@ async def test_snapshot_of_removed_section_is_empty_with_note() -> None:
     assert snap.provisions == [] and snap.revision_date == date(2024, 1, 2)
     assert "removed from the eCFR on 2024-01-02" in snap.notes[0]
     assert all("/full/" not in c.url.path for c in calls)
+    # Regression (QA m5): the upstream "xxx" placeholder heading is not shown, and no machine-readable source is
+    # advertised for text that was not fetched.
+    assert "xxx" not in snap.act.title
+    assert snap.act.title == "17 CFR § 240.10b-5 Employment of manipulative and deceptive devices."
+    assert not any("Machine-readable source" in n for n in snap.notes)
 
 
 async def test_unknown_section_is_not_found() -> None:

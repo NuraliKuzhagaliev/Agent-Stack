@@ -47,7 +47,7 @@ async def main() -> None:
 
     stale = [r for r in rows if not r["truth_current"]]
     fresh = [r for r in rows if r["truth_current"]]
-    caught = sum(r["status"] in ("accurate_then_amended", "repealed") for r in stale)
+    caught = sum(r["status"] in ("accurate_then_amended", "repealed", "wrong_date") for r in stale)
     false_flags = sum(r["status"] != "current" for r in fresh)
     errors = sum(r["status"].startswith("error") for r in rows)
     summary = {

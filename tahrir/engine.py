@@ -40,6 +40,8 @@ SEARCH_LIMIT = 20
 
 MATCH_THRESHOLD = 0.9  # verify: minimum similarity for a quote to count as found
 PARAGRAPH_PAIR_THRESHOLD = 0.5  # diff: replaced paragraphs at least this similar are shown as "changed"
+PARAGRAPH_PAIR_MAX_CELLS = 2500  # diff: larger replace blocks (removed x added) are paired by position
+MAX_DIFF_CHARS = 16_000  # diff: paragraph text returned across all articles; the rest is listed in omitted_articles
 
 # Fuzzy quote matching is the costly part of verify; these bounds keep one request well under a second of CPU.
 FUZZY_MAX_QUOTE_LEN = 1000  # longer quotes are matched exactly only
@@ -286,31 +288,59 @@ def word_segments(before: str, after: str) -> list[dict[str, str]]:
     return out
 
 
+def _pair_replaced(na: list[str], nb: list[str]) -> list[tuple[int, int]]:
+    """Order-preserving pairs (i, j) of similar paragraphs inside one replace block.
+
+    Greedy by similarity: the most similar pair (>= PARAGRAPH_PAIR_THRESHOLD) is taken first, then the next one
+    that does not cross an accepted pair, so an inserted paragraph does not push a lightly edited one out of its
+    pair. Blocks larger than PARAGRAPH_PAIR_MAX_CELLS fall back to pairing by position to bound the cost.
+    """
+    if len(na) * len(nb) > PARAGRAPH_PAIR_MAX_CELLS:
+        return [(k, k) for k in range(min(len(na), len(nb))) if _similarity(na[k], nb[k]) >= PARAGRAPH_PAIR_THRESHOLD]
+    scored: list[tuple[float, int, int]] = []
+    for i, a in enumerate(na):
+        for j, b in enumerate(nb):
+            matcher = SequenceMatcher(None, a, b, autojunk=False)
+            # Cheap upper bounds first: most pairs in a block are unrelated paragraphs.
+            floor = PARAGRAPH_PAIR_THRESHOLD
+            if matcher.real_quick_ratio() < floor or matcher.quick_ratio() < floor:
+                continue
+            ratio = matcher.ratio()
+            if ratio >= PARAGRAPH_PAIR_THRESHOLD:
+                scored.append((ratio, i, j))
+    scored.sort(key=lambda x: (-x[0], x[1], x[2]))
+    pairs: list[tuple[int, int]] = []
+    for _ratio, i, j in scored:
+        if all((i < pi and j < pj) or (i > pi and j > pj) for pi, pj in pairs):
+            pairs.append((i, j))
+    return sorted(pairs)
+
+
 def align_paragraphs(before: list[str], after: list[str]) -> list[dict[str, Any]]:
-    """Paragraph-level changes between two versions of one article (unchanged paragraphs are omitted)."""
+    """Paragraph-level changes between two versions of one article (unchanged paragraphs are omitted).
+
+    Paragraphs are compared on normalize_text (dashes, quotes and spaces unified). Within a replaced run, removed and
+    added paragraphs are paired by similarity, not by position; unpaired ones are reported as removed / added in
+    document order.
+    """
     na = [normalize_text(t) for t in before]
     nb = [normalize_text(t) for t in after]
     out: list[dict[str, Any]] = []
     for tag, i1, i2, j1, j2 in SequenceMatcher(None, na, nb, autojunk=False).get_opcodes():
         if tag == "equal":
             continue
-        for k in range(max(i2 - i1, j2 - j1)):
-            ia, jb = i1 + k, j1 + k
-            has_a, has_b = ia < i2, jb < j2
-            if has_a and has_b and _similarity(na[ia], nb[jb]) >= PARAGRAPH_PAIR_THRESHOLD:
-                out.append(
-                    {
-                        "op": "changed",
-                        "before": before[ia],
-                        "after": after[jb],
-                        "segments": word_segments(na[ia], nb[jb]),
-                    }
-                )
-                continue
-            if has_a:
-                out.append({"op": "removed", "before": before[ia]})
-            if has_b:
-                out.append({"op": "added", "after": after[jb]})
+        ia, jb = i1, j1
+        for pi, pj in [(i1 + i, j1 + j) for i, j in _pair_replaced(na[i1:i2], nb[j1:j2])] + [(i2, j2)]:
+            # Unpaired paragraphs between two pairs: interleaved, as "this one was replaced by that one".
+            for k in range(max(pi - ia, pj - jb)):
+                if ia + k < pi:
+                    out.append({"op": "removed", "before": before[ia + k]})
+                if jb + k < pj:
+                    out.append({"op": "added", "after": after[jb + k]})
+            if pi < i2 and pj < j2:
+                segments = word_segments(na[pi], nb[pj])
+                out.append({"op": "changed", "before": before[pi], "after": after[pj], "segments": segments})
+            ia, jb = pi + 1, pj + 1
     return out
 
 
@@ -350,6 +380,41 @@ def diff_articles(old: list[Provision], new: list[Provision]) -> list[ArticleDif
                 paragraphs = align_paragraphs([p.text for p in a.provisions], [p.text for p in b.provisions])
                 result.append(ArticleDiff(key, b.label, "changed", paragraphs))
     return result
+
+
+def _paragraph_chars(paragraph: Mapping[str, Any]) -> int:
+    return len(paragraph.get("before") or "") + len(paragraph.get("after") or "")
+
+
+def cap_diff_articles(articles: list[dict[str, Any]], limit: int) -> tuple[list[dict[str, Any]], list[str]]:
+    """Keep whole articles in document order while their paragraph text (before + after) fits in `limit` chars.
+
+    Returns (kept articles, labels of omitted articles). The first article is never dropped: if it alone exceeds the
+    limit, its leading paragraphs that fit are kept (at least one) and it gets `omitted_paragraphs` (the count cut).
+    """
+    kept: list[dict[str, Any]] = []
+    omitted: list[str] = []
+    used = 0
+    for article in articles:
+        size = sum(_paragraph_chars(p) for p in article["paragraphs"])
+        if omitted or (kept and used + size > limit):
+            omitted.append(article["article"])
+            continue
+        if used + size <= limit:
+            kept.append(article)
+            used += size
+            continue
+        # The first article alone is over the limit: keep the paragraphs that fit.
+        paragraphs: list[dict[str, Any]] = []
+        for p in article["paragraphs"]:
+            if paragraphs and used + _paragraph_chars(p) > limit:
+                break
+            paragraphs.append(p)
+            used += _paragraph_chars(p)
+        cut = len(article["paragraphs"]) - len(paragraphs)
+        kept.append({**article, "paragraphs": paragraphs, **({"omitted_paragraphs": cut} if cut else {})})
+        used = limit  # the budget is spent: later articles are listed as omitted
+    return kept, omitted
 
 
 # ---------------------------------------------------------------- quote matching
@@ -578,6 +643,14 @@ def _add_years(d: date, years: int) -> date:
         return d.replace(year=d.year + years)
     except ValueError:  # 29 February
         return d.replace(year=d.year + years, day=28)
+
+
+def _date_list(dates: list[date], shown: int = 4) -> str:
+    """'2019-10-01, 2021-04-21' or, for long lists, '2017-01-01, 2018-02-13, ..., 2024-05-14 (9 revisions)'."""
+    if len(dates) <= shown:
+        return ", ".join(d.isoformat() for d in dates)
+    head = ", ".join(d.isoformat() for d in dates[: shown - 1])
+    return f"{head}, ..., {dates[-1].isoformat()} ({len(dates)} revisions)"
 
 
 def _short_repr(value: object) -> str:
@@ -814,6 +887,14 @@ class Tahrir:
     def _select_article(snap: Snapshot, article: str) -> tuple[list[Provision], str]:
         key = normalize_article(article)
         selected = [p for p in snap.provisions if p.article and article_matches(p.article, key)]
+        if not selected and "(" in key:
+            # Sub-paragraph filter, e.g. '1026.52(b)(1)': match provisions whose designator path (anchor) starts
+            # with it. Article labels carry only the top-level designator ('§ 1026.52(b)').
+            selected = [p for p in snap.provisions if p.anchor and article_matches(p.anchor, key)]
+            if selected:
+                sub_label = next((p.anchor for p in selected if normalize_article(p.anchor) == key), key)
+                prefix = "§ " if (selected[0].article or "").startswith("§") else ""
+                return selected, prefix + sub_label
         if not selected:
             labels = [g.label for g in group_articles(snap.provisions).values() if g.key != _PREAMBLE_KEY]
             shown = ", ".join(labels[:30]) + (", ..." if len(labels) > 30 else "")
@@ -940,23 +1021,53 @@ class Tahrir:
         diffs = await self._cpu.run(lambda: diff_articles(old.provisions, new.provisions))
         if art is not None:
             key = normalize_article(art)
-            diffs = [d for d in diffs if article_matches(d.label, key)]
+            matched = [d for d in diffs if article_matches(d.label, key)]
+            # A sub-paragraph such as '1026.52(b)(1)' is diffed as part of its article ('§ 1026.52(b)').
+            parent = key
+            while not matched and parent.endswith(")") and "(" in parent:
+                parent = parent[: parent.rindex("(")]
+                if "(" in parent:
+                    matched = [d for d in diffs if normalize_article(d.label) == parent]
+            diffs = matched
             if not diffs:
                 self._select_article(new, art)  # raises not_found with the list of available articles
         summary = {"added": 0, "removed": 0, "changed": 0, "unchanged": 0}
         for d in diffs:
             summary[d.status] += 1
-        articles = [
-            {"article": d.label, "status": d.status, "paragraphs": d.paragraphs}
-            for d in diffs
-            if d.status != "unchanged" or art is not None
-        ]
+        articles, omitted = cap_diff_articles(
+            [
+                {"article": d.label, "status": d.status, "paragraphs": d.paragraphs}
+                for d in diffs
+                if d.status != "unchanged" or art is not None
+            ],
+            MAX_DIFF_CHARS,
+        )
+        truncated = bool(omitted) or any("omitted_paragraphs" in a for a in articles)
+        note = None
+        if truncated:
+            note = (
+                f"The diff was capped at {MAX_DIFF_CHARS} characters of paragraph text. "
+                + (
+                    f"{len(omitted)} changed article(s) are listed in omitted_articles without their text; "
+                    "call law_diff again with article=<label> for each one you need. "
+                    if omitted
+                    else ""
+                )
+                + (
+                    "Articles with omitted_paragraphs were cut; use law_as_of on both dates for their full text."
+                    if any("omitted_paragraphs" in a for a in articles)
+                    else ""
+                )
+            ).strip()
         return {
             "act": act_info(new.act, new.official_status),
             "from": {"requested": d_from.isoformat(), "revision_date": old.revision_date.isoformat()},
             "to": {"requested": d_to.isoformat(), "revision_date": new.revision_date.isoformat()},
             "summary": summary,
             "articles": articles,
+            "truncated": truncated,
+            "omitted_articles": omitted,
+            "note": note,
             "from_sha256": old.sha256,
             "to_sha256": new.sha256,
             **self._common(source),
@@ -1018,7 +1129,21 @@ class Tahrir:
         assert art is not None
         on = self._today() if date is None else self._date(date, "date")
         snap = await self._snapshot_at(source, act_id, on)
-        selected, label = self._select_article(snap, art)
+        try:
+            selected, label = self._select_article(snap, art)
+        except TahrirError as exc:
+            if exc.code != "not_found":
+                raise
+            first_seen = await self._first_revision_with_article(source, act_id, snap, art)
+            if first_seen is None:
+                raise
+            # Same fact law_as_of reports as article_status "not_yet_in_act", stated in the error.
+            raise TahrirError(
+                "not_found",
+                f"Article {art!r} is not in {source} act {act_id} on {on.isoformat()} (revision "
+                f"{snap.revision_date.isoformat()}): it first appears in revision {first_seen.isoformat()}. "
+                "Call cite with a date on or after that revision.",
+            ) from None
         text_units = [p for p in selected if p.kind in ("article", "paragraph")] or selected
         quote, truncated = cap_text("\n".join(p.text for p in text_units), self.max_quote_chars)
         return {
@@ -1114,25 +1239,41 @@ class Tahrir:
             explanation = f"Quote matches {cur_match.label} in the current text (revision {cur_date})."
             if claimed_rev is not None and claimed_match is None:
                 explanation += (
-                    f" It does not match the revision in force on {claimed} ({claimed_rev}); it was added later."
+                    f" It matches the current text but not the revision in force on {claimed} ({claimed_rev})."
                 )
+                first_seen = min(d for d, m in matches.items() if m is not None)
+                if claimed_rev < first_seen:
+                    explanation += f" The earliest checked revision that contains it is {first_seen}."
         elif past:
-            ref_date = claimed_rev if claimed_match else max(past)
-            ref = past[ref_date]
-            if ref.key in cur_groups:
-                status = "accurate_then_amended"
-                explanation = (
-                    f"Quote matches {ref.label} as of {ref_date}; the current text (revision {cur_date}) differs. "
-                    + self._amended_when(current.revisions, matches, ref_date, cur_date)
-                )
-            else:
-                status = "repealed"
-                explanation = (
-                    f"Quote matches {ref.label} as of {ref_date}, but that article is absent from the current text "
-                    f"(revision {cur_date}): it was repealed or renumbered."
-                )
+            last_seen = max(past)
+            amended = self._amended_when(current.revisions, matches, last_seen, cur_date)
             if claimed_rev is not None and claimed_match is None:
-                explanation += f" Note: it does not match the revision in force on the claimed date {claimed}."
+                # The quote is real law, but not the law in force on the date the answer claims.
+                status = "wrong_date"
+                ref_date, ref = last_seen, past[last_seen]
+                explanation = (
+                    f"Quote matches {ref.label} in revision(s) {_date_list(sorted(past))}, but not in the revision "
+                    f"in force on the claimed date {claimed} ({claimed_rev})."
+                )
+                if ref.key in cur_groups:
+                    explanation += f" The current text (revision {cur_date}) differs. {amended}"
+                else:
+                    explanation += f" Its article is absent from the current text (revision {cur_date})."
+            else:
+                ref_date = claimed_rev if claimed_match else last_seen
+                ref = past[ref_date]
+                if ref.key in cur_groups:
+                    status = "accurate_then_amended"
+                    explanation = (
+                        f"Quote matches {ref.label} as of {ref_date}; the current text (revision {cur_date}) differs. "
+                        + amended
+                    )
+                else:
+                    status = "repealed"
+                    explanation = (
+                        f"Quote matches {ref.label} as of {ref_date}, but that article is absent from the current "
+                        f"text (revision {cur_date}): it was repealed or renumbered."
+                    )
         else:
             status = "never_matched"
             ref_date, ref = None, None
@@ -1149,6 +1290,11 @@ class Tahrir:
                     f" At most {self.max_verify_fetches} uncached revisions are fetched per request; "
                     "repeat the request to check more."
                 )
+        if status != "never_matched" and (beyond_window or skipped):
+            explanation += (
+                f" Checked {len(snaps)} revision(s) (see checked_revisions); {beyond_window + skipped} older "
+                "revision(s) were not checked."
+            )
         explanation += claimed_note
         if status != "current":
             if not fuzzy_allowed(q):
@@ -1166,10 +1312,10 @@ class Tahrir:
         segments: list[dict[str, str]] = []
         cur_key = cur_match.key if cur_match is not None else (ref.key if ref is not None else None)
         cur_article = cur_groups.get(cur_key) if cur_key is not None else None
-        if cur_article is not None and status in ("current", "accurate_then_amended"):
+        if cur_article is not None and status in ("current", "accurate_then_amended", "wrong_date"):
             text, _ = cap_text(cur_article.quote_text, self.max_quote_chars)
             current_block = {"revision_date": cur_date.isoformat(), "text": text}
-            if status == "accurate_then_amended" and ref is not None:
+            if status != "current" and ref is not None:
                 new_words = cur_article.words
                 j0, j1 = _map_word_range(ref.words, new_words, ref.start, ref.end)
                 segments = word_segments(ref.text, " ".join(new_words[j0:j1]))
@@ -1192,6 +1338,7 @@ class Tahrir:
             "explanation": explanation,
             "matched": matched,
             "matching_revisions": sorted(d.isoformat() for d, m in matches.items() if m is not None),
+            "checked_revisions": sorted(d.isoformat() for d in snaps),
             "current": current_block,
             "segments": segments,
             **self._common(source),
@@ -1199,9 +1346,18 @@ class Tahrir:
 
     @staticmethod
     def _amended_when(
-        revisions: list[Revision], matches: Mapping[date, QuoteMatch | None], ref_date: date, cur_date: date
+        revisions: list[Revision], matches: Mapping[date, QuoteMatch | None], last_seen: date, cur_date: date
     ) -> str:
-        following = [r.date for r in revisions if ref_date < r.date <= cur_date]
-        if following and following[0] in matches and matches[following[0]] is None:
-            return f"The wording was amended on {following[0]}."
-        return f"The wording was amended between {ref_date} and {cur_date}."
+        """When the wording stopped matching: the first known revision after `last_seen` (the latest revision that
+        matched). Exact when that revision was checked; otherwise the bounds that the checked revisions allow."""
+        following = [r.date for r in revisions if last_seen < r.date <= cur_date]
+        if not following:
+            return f"The wording was amended after {last_seen}."
+        nxt = following[0]
+        if nxt in matches:
+            return f"The wording was amended on {nxt}."
+        first_checked = next((d for d in following if d in matches), cur_date)
+        return (
+            f"The wording was last found in revision {last_seen}; the next revision ({nxt}) was not checked, so it "
+            f"was amended on {nxt} or in a later revision up to {first_checked}."
+        )

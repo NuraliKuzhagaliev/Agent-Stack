@@ -596,8 +596,6 @@ class ECFRSource:
 
     async def snapshot(self, act_id: str, on: date | None) -> Snapshot:
         key = parse_act_id(act_id)
-        if on is not None and on < HISTORY_START:
-            raise SourceError("before_history: eCFR history starts 2017-01-01")
         infos = await self._section_versions(key)
         revisions = _to_revisions(infos)
         # "Current" means the latest version already in effect today, not a future-dated one.
@@ -608,14 +606,27 @@ class ECFRSource:
                 f"before_history: section {key.section} first appears in eCFR on {infos[0].date.isoformat()}."
             )
         served = eligible[-1]
+        # eCFR dates the start-of-history text of never-amended sections 2016-12-31, but point-in-time text exists
+        # only from HISTORY_START. A pre-2017 date is served from that text only if the same version was still in
+        # force on HISTORY_START; otherwise the text for that date is not available.
+        if target < HISTORY_START and any(served.date < i.date <= HISTORY_START for i in infos):
+            raise SourceError(
+                f"before_history: eCFR point-in-time text starts {HISTORY_START.isoformat()}; section {key.section} "
+                f"changed between {target.isoformat()} and then, so its text on {target.isoformat()} is not available."
+            )
         fetch_date = max(served.date, HISTORY_START)
         act = ActRef(
             source=self.name,
             act_id=key.act_id,
-            title=_act_title(key, served.name or (infos[-1].name if infos else "")),
+            title=_act_title(key, _section_name(infos, served)),
             lang="en",
             url=current_url(key.title, key.section),
         )
+        if served.removed:
+            # Nothing is fetched for a removed section, so there is no machine-readable source to point to.
+            notes = [f"Section {key.section} was removed from the eCFR on {served.date.isoformat()}."]
+            return self._make_snapshot(act, key, served.date, on, [], revisions, fetch_date, notes)
+
         api_url = full_api_url(key.title, key.part, key.section, fetch_date)
         notes = [f"Machine-readable source: {api_url}"]
         if served.date < fetch_date:
@@ -623,9 +634,6 @@ class ECFRSource:
                 f"Version dated {served.date.isoformat()} is served from the earliest eCFR point-in-time text "
                 f"({fetch_date.isoformat()})."
             )
-        if served.removed:
-            notes.insert(0, f"Section {key.section} was removed from the eCFR on {served.date.isoformat()}.")
-            return self._make_snapshot(act, key, served.date, on, [], revisions, fetch_date, notes)
 
         data = await self._get(
             f"/api/versioner/v1/full/{fetch_date.isoformat()}/title-{key.title}.xml",
@@ -708,6 +716,24 @@ def _int_or(value: Any, default: int) -> int:
 
 def _strip_html(text: str) -> str:
     return _clean_text(html.unescape(_TAG_RE.sub("", text)))
+
+
+_PLACEHOLDER_NAME_RE = re.compile(r"(?<!\S)x{3,}(?!\S)", re.IGNORECASE)
+
+
+def _strip_placeholder(name: str) -> str:
+    """eCFR names removed sections with a placeholder heading, e.g. '§ 240.10b-5   xxx'; drop the placeholder."""
+    return _clean_text(_PLACEHOLDER_NAME_RE.sub(" ", name))
+
+
+def _section_name(infos: list[_RevInfo], served: _RevInfo) -> str:
+    """Display name for the served version. A removed version carries only a placeholder name upstream, so the
+    name of the latest version that still had text is used instead."""
+    if served.removed:
+        named = [i for i in infos if not i.removed and i.date <= served.date and _strip_placeholder(i.name)]
+        if named:
+            return _strip_placeholder(named[-1].name)
+    return _strip_placeholder(served.name or (infos[-1].name if infos else ""))
 
 
 def _act_title(key: _ActKey, name: str) -> str:

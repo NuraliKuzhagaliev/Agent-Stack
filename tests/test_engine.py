@@ -9,17 +9,20 @@ from pathlib import Path
 
 import pytest
 
+import tahrir.engine as engine_module
 from tahrir.engine import (
+    QuoteMatch,
     Tahrir,
     TahrirError,
     align_paragraphs,
     article_matches,
     build_citation,
+    cap_diff_articles,
     map_source_error,
     normalize_article,
     word_segments,
 )
-from tahrir.models import DISCLAIMER, ActRef, normalize_text, sha256_text
+from tahrir.models import DISCLAIMER, ActRef, Revision, normalize_text, sha256_text
 from tahrir.sources.base import SourceError
 from tahrir.store import SnapshotStore
 from tests.fakes import (
@@ -195,7 +198,40 @@ async def test_diff_statuses_and_segments(make_engine: EngineFactory) -> None:
     added = res["articles"][2]["paragraphs"]
     assert all(p["op"] == "added" for p in added) and len(added) == 2  # header + paragraph; notes ignored
     assert res["from_sha256"] != res["to_sha256"]
+    assert res["truncated"] is False and res["omitted_articles"] == [] and res["note"] is None
     _assert_common(res)
+
+
+async def test_diff_is_capped_and_lists_omitted_articles(
+    make_engine: EngineFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression (QA M2): a large diff is capped; omitted articles are named so the agent can ask for each."""
+    engine, _, _ = make_engine()
+    monkeypatch.setattr(engine_module, "MAX_DIFF_CHARS", len(ART3_P1_OLD) + len(ART3_P1_NEW) + 1)
+    res = await engine.diff("lexuz", LEXUZ_ACT_ID, "2020-01-01", "2022-01-01")
+    assert [a["article"] for a in res["articles"]] == ["Статья 3"]
+    assert res["truncated"] is True
+    assert res["omitted_articles"] == ["Статья 4", "Статья 27¹"]
+    assert "article=<label>" in res["note"]
+    assert res["summary"] == {"added": 1, "removed": 1, "changed": 1, "unchanged": 3}  # summary covers everything
+
+    one = await engine.diff("lexuz", LEXUZ_ACT_ID, "2020-01-01", "2022-01-01", article="Статья 27¹")
+    assert one["truncated"] is False and [a["article"] for a in one["articles"]] == ["Статья 27¹"]
+
+
+def test_cap_diff_articles_cuts_an_oversized_first_article() -> None:
+    paragraphs = [{"op": "added", "after": "x" * 100} for _ in range(5)]
+    kept, omitted = cap_diff_articles(
+        [
+            {"article": "A", "status": "added", "paragraphs": paragraphs},
+            {"article": "B", "status": "added", "paragraphs": [{"op": "added", "after": "y"}]},
+        ],
+        250,
+    )
+    assert omitted == ["B"]
+    assert len(kept) == 1 and len(kept[0]["paragraphs"]) == 2 and kept[0]["omitted_paragraphs"] == 3
+    huge, none_omitted = cap_diff_articles([{"article": "A", "status": "added", "paragraphs": paragraphs[:1]}], 10)
+    assert len(huge[0]["paragraphs"]) == 1 and "omitted_paragraphs" not in huge[0] and none_omitted == []
 
 
 async def test_diff_added_paragraph_and_article_filter(make_engine: EngineFactory) -> None:
@@ -399,8 +435,58 @@ async def test_verify_current_but_not_at_claimed_date(make_engine: EngineFactory
     engine, _, _ = make_engine()
     res = await engine.verify("lexuz", LEXUZ_ACT_ID, "применяются также к иностранным юридическим лицам", "2020-01-01")
     assert res["status"] == "current"
-    assert "added later" in res["explanation"]
+    assert "matches the current text but not the revision in force on 2020-01-01 (2019-10-01)" in res["explanation"]
+    assert "earliest checked revision that contains it is 2026-03-27" in res["explanation"]
     assert res["matching_revisions"] == ["2026-03-27"]
+    assert res["checked_revisions"] == ["2019-10-01", "2021-04-21", "2026-03-27"]
+
+
+async def test_verify_wrong_date_when_quote_is_not_in_the_revision_at_claimed_date(
+    make_engine: EngineFactory,
+) -> None:
+    """Regression (QA M1): a past match must not be reported as accurate_then_amended for a different date."""
+    engine, _, _ = make_engine()
+    quote = "в личных, бытовых целях и не связанной с его профессиональной или коммерческой деятельностью"
+    res = await engine.verify("lexuz", LEXUZ_ACT_ID, quote, claimed_date="2022-01-01")
+    assert res["status"] == "wrong_date"
+    assert res["matched"]["revision_date"] == "2019-10-01"
+    assert res["matching_revisions"] == ["2019-10-01"]
+    assert "not in the revision in force on the claimed date 2022-01-01 (2021-04-21)" in res["explanation"]
+    assert "amended on 2021-04-21" in res["explanation"]
+    assert ART3_P1_NEW in res["current"]["text"] and res["segments"]
+
+
+async def test_verify_wrong_date_for_today_lists_matching_revisions(make_engine: EngineFactory) -> None:
+    engine, _, _ = make_engine()
+    res = await engine.verify("lexuz", LEXUZ_ACT_ID, ART2_P2_OLD, claimed_date="2026-06-01")
+    assert res["status"] == "wrong_date"
+    assert res["matched"]["revision_date"] == "2021-04-21"  # latest revision that matched
+    assert "revision(s) 2019-10-01, 2021-04-21" in res["explanation"]
+    assert "amended on 2026-03-27" in res["explanation"] and "between" not in res["explanation"]
+
+
+async def test_verify_wrong_date_for_repealed_article(make_engine: EngineFactory) -> None:
+    engine, _, _ = make_engine()
+    quote = "действуют до первого января две тысячи двадцатого года"
+    res = await engine.verify("lexuz", LEXUZ_ACT_ID, quote, claimed_date="2022-01-01")
+    assert res["status"] == "wrong_date"
+    assert "absent from the current text" in res["explanation"]
+    assert res["current"] is None
+    # The claimed date matching keeps the old semantics.
+    ok = await engine.verify("lexuz", LEXUZ_ACT_ID, quote, claimed_date="2020-01-01")
+    assert ok["status"] == "repealed"
+
+
+def test_amended_when_is_exact_only_for_a_checked_revision() -> None:
+    revs = [Revision(date(2019, 1, 1), "a"), Revision(date(2020, 1, 1), "b"), Revision(date(2021, 1, 1), "c")]
+    hit = QuoteMatch("k", "Статья 1", 1.0, 0, 1, ["x"])
+    checked = {date(2019, 1, 1): hit, date(2020, 1, 1): None, date(2021, 1, 1): None}
+    assert Tahrir._amended_when(revs, checked, date(2019, 1, 1), date(2021, 1, 1)) == (
+        "The wording was amended on 2020-01-01."
+    )
+    partial = {date(2019, 1, 1): hit, date(2021, 1, 1): None}
+    text = Tahrir._amended_when(revs, partial, date(2019, 1, 1), date(2021, 1, 1))
+    assert "next revision (2020-01-01) was not checked" in text and "up to 2021-01-01" in text
 
 
 # ---------------------------------------------------------------- validation and labels

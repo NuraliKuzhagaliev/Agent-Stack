@@ -23,12 +23,14 @@ a sha256 of the text and a source URL that reproduces it.
 |---|---|
 | `search_acts` | acts Tahrir can serve (curated lex.uz catalog, eCFR search) |
 | `law_as_of` | text as of a date, revision served, later and pending revisions, snapshot sha256, source URL, citation; `article_status: not_yet_in_act` when an article did not exist yet |
-| `law_diff` | articles added / removed / changed between two dates, with word-level segments |
+| `law_diff` | articles added / removed / changed between two dates, with word-level segments; large diffs are capped and list `omitted_articles` |
 | `changes_since` | revisions after a date and the articles each changed |
 | `cite` | verbatim article quote + citation + quote and snapshot hashes |
-| `verify_citation` | `current` · `accurate_then_amended` · `repealed` · `never_matched`, with the matching revisions and a diff to today's text |
+| `verify_citation` | `current` · `accurate_then_amended` · `wrong_date` · `repealed` · `never_matched`, with the checked and matching revisions and a diff to today's text |
 
-All tools are read-only (`readOnlyHint`), return structured content, and carry a disclaimer and attribution.
+All tools are read-only (`readOnlyHint`), return the full result as structured content and as compact JSON
+text (size-capped), and carry a disclaimer and attribution. Clients that read structured content can set
+`TAHRIR_TEXT_CONTENT=summary` to get a 1-3 line text summary instead.
 
 ## Quick start
 
@@ -67,9 +69,9 @@ Configuration: see [`.env.example`](.env.example). Decisions: [`docs/adr/`](docs
 ## ChronoLaw-Bench
 
 81 questions were generated automatically from real revision histories: "which wording of this provision
-applied on date D?", where the two options are the actual wordings from two adjacent revisions. An independent
-audit (`python -m bench.audit`) re-reads each provision at the question date; **71 / 81 passed** and form the
-evaluated set (26 lex.uz in Russian and Uzbek, 45 eCFR). The 10 excluded questions failed the audit because the
+applied on date D?", where the two options are the actual wordings from two adjacent revisions. A ground-truth
+consistency check (`python -m bench.audit`) re-reads each provision at the question date; **71 / 81 passed** and form
+the evaluated set (27 lex.uz in Russian and Uzbek, 44 eCFR). The 10 excluded questions failed the check because the
 section was too large for the response cap or the other wording also occurs elsewhere in the section.
 
 Conditions: model alone · model + a tool returning only the current text · model + Tahrir.
