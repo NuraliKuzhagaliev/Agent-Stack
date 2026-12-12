@@ -141,7 +141,7 @@ def summarize(rows: list[dict[str, Any]]) -> str:
 
 async def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--questions", default="bench/questions.json")
+    ap.add_argument("--questions", default="bench/questions.audited.json")
     ap.add_argument("--models", nargs="+", default=["claude-haiku-5-5", "claude-sonnet-5-5"])
     ap.add_argument("--conditions", nargs="+", default=["none", "current", "tahrir"])
     ap.add_argument("--repeats", type=int, default=1)

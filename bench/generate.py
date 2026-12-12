@@ -94,7 +94,7 @@ async def main() -> None:
     for title, part in ECFR_PARTS:
         try:
             for section, _revs in await changed_sections(title, part, since=date(2017, 1, 1), limit=8):
-                targets.append(("ecfr", f"{title}:{section}"))
+                targets.append(("ecfr", section if ":" in section else f"{title}:{section}"))
         except Exception as exc:  # upstream hiccup: skip the part, keep going
             print(f"skip eCFR {title}/{part}: {exc}")
 

@@ -1,0 +1,1298 @@
+[
+  {
+    "id": "lexuz:4396428:Статья 34:2022-08-10",
+    "source": "lexuz",
+    "act_id": "4396428",
+    "act_title": "О персональных данных",
+    "article": "Статья 34",
+    "date": "2022-08-10",
+    "options": [
+      "Уполномоченному государственному органу совместно с другими заинтересованными министерствами, государственными комитетами и ведомствами обеспечить исполнение, доведение до исполнителей и разъяснение среди населения сути и значения настоящего Закона.",
+      "Уполномоченному государственному органу совместно с другими заинтересованными министерствами и ведомствами обеспечить исполнение, доведение до исполнителей и разъяснение среди населения сути и значения настоящего Закона."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2021-04-21",
+    "revision_newer": "2023-11-29"
+  },
+  {
+    "id": "lexuz:4396428:Статья 3:2026-03-28",
+    "source": "lexuz",
+    "act_id": "4396428",
+    "act_title": "О персональных данных",
+    "article": "Статья 3",
+    "date": "2026-03-28",
+    "options": [
+      "обработке персональных данных, отнесенных к сведениям, составляющим государственные секреты;",
+      "обработке персональных данных, отнесенных к сведениям, составляющим государственные секреты, а также к сведениям, касающимся вопросов обороны и национальной безопасности;"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2023-11-29",
+    "revision_newer": "2026-03-27"
+  },
+  {
+    "id": "lexuz:4396428:Статья 25:2026-08-18",
+    "source": "lexuz",
+    "act_id": "4396428",
+    "act_title": "О персональных данных",
+    "article": "Статья 25",
+    "date": "2026-08-18",
+    "options": [
+      "при обработке персональных данных детей-сирот и детей, оставшихся без попечения родителей, при альтернативном устройстве этих детей, а также осуществлении иных мер по обеспечению опеки и попечительства;",
+      "при обработке персональных данных детей, оставшихся без попечения родителей, при их устройстве на воспитание в семьи граждан (на патронат) и осуществлении других мер по обеспечению опеки и попечительства;"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2026-07-25",
+    "revision_newer": "2026-09-12"
+  },
+  {
+    "id": "lexuz:-4396419:35-modda:2021-04-22",
+    "source": "lexuz",
+    "act_id": "-4396419",
+    "act_title": "Shaxsga doir maʼlumotlar toʻgʻrisida",
+    "article": "35-modda",
+    "date": "2021-04-22",
+    "options": [
+      "35-modda. Qonunchilikni ushbu Qonunga muvofiqlashtirish",
+      "35-modda. Qonun hujjatlarini ushbu Qonunga muvofiqlashtirish"
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2021-01-15",
+    "revision_newer": "2021-04-21"
+  },
+  {
+    "id": "lexuz:-4396419:34-modda:2022-08-10",
+    "source": "lexuz",
+    "act_id": "-4396419",
+    "act_title": "Shaxsga doir maʼlumotlar toʻgʻrisida",
+    "article": "34-modda",
+    "date": "2022-08-10",
+    "options": [
+      "Vakolatli davlat organi boshqa manfaatdor vazirliklar va idoralar bilan birgalikda ushbu Qonunning ijrosini, ijrochilarga yetkazilishini hamda mohiyati va ahamiyati aholi oʻrtasida tushuntirilishini taʼminlasin.",
+      "Vakolatli davlat organi boshqa manfaatdor vazirliklar, davlat qoʻmitalari va idoralar bilan birgalikda ushbu Qonunning ijrosini, ijrochilarga yetkazilishini hamda mohiyati va ahamiyati aholi oʻrtasida tushuntirilishini taʼminlasin."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2021-04-21",
+    "revision_newer": "2023-11-29"
+  },
+  {
+    "id": "lexuz:-4396419:3-modda:2025-01-26",
+    "source": "lexuz",
+    "act_id": "-4396419",
+    "act_title": "Shaxsga doir maʼlumotlar toʻgʻrisida",
+    "article": "3-modda",
+    "date": "2025-01-26",
+    "options": [
+      "jismoniy shaxs tomonidan shaxsga doir maʼlumotlarga shaxsiy va maishiy maqsadlarda ishlov berish;",
+      "jismoniy shaxs tomonidan shaxsga doir maʼlumotlarga shaxsiy, maishiy maqsadlarda va oʻz kasbiy yoki tijorat faoliyati bilan bogʻliq boʻlmagan holda ishlov berish;"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2023-11-29",
+    "revision_newer": "2026-03-27"
+  },
+  {
+    "id": "lexuz:-4396419:25-modda:2026-09-13",
+    "source": "lexuz",
+    "act_id": "-4396419",
+    "act_title": "Shaxsga doir maʼlumotlar toʻgʻrisida",
+    "article": "25-modda",
+    "date": "2026-09-13",
+    "options": [
+      "yetim bolalarning va ota-ona qaramogʻidan mahrum boʻlgan bolalarning shaxsga doir maʼlumotlariga ishlov berilayotganda, bu bolalar muqobil joylashtirilayotganda hamda vasiylik va homiylikni taʼminlash boʻyicha boshqa chora-tadbirlar amalga oshirilayotganda;",
+      "ota-ona qaramogʻidan mahrum boʻlgan bolalarning shaxsga doir maʼlumotlariga ishlov berilayotganda, bu bolalar fuqarolarning oilalariga tarbiyalash uchun joylashtirilayotganda (patronat) hamda vasiylik va homiylikni taʼminlash boʻyicha boshqa chora-tadbirlar amalga oshirilayotganda;"
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2026-07-25",
+    "revision_newer": "2026-09-12"
+  },
+  {
+    "id": "lexuz:6213428:Статья 7:2025-04-18",
+    "source": "lexuz",
+    "act_id": "6213428",
+    "act_title": "Об электронной коммерции",
+    "article": "Статья 7",
+    "date": "2025-04-18",
+    "options": [
+      "Статья 7. Полномочия Министерства по развитию информационных технологий и коммуникаций Республики Узбекистан в области электронной коммерции",
+      "Статья 7. Полномочия Национального агентства перспективных проектов Республики Узбекистан в области электронной коммерции"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2022-12-31",
+    "revision_newer": "2025-04-17"
+  },
+  {
+    "id": "lexuz:6213428:Статья 12:2026-12-13",
+    "source": "lexuz",
+    "act_id": "6213428",
+    "act_title": "Об электронной коммерции",
+    "article": "Статья 12",
+    "date": "2026-12-13",
+    "options": [
+      "Оператор электронной коммерции не несет ответственность за правовые последствия, связанные с содержанием передаваемых ему электронных документов и электронных сообщений участников электронной коммерции.",
+      "Оператор электронной коммерции не несет ответственность за правовые последствия, связанные с содержанием передаваемых ему электронных документов и электронных сообщений субъектов электронной коммерции."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2026-07-25",
+    "revision_newer": "2026-12-12"
+  },
+  {
+    "id": "lexuz:82956:Статья 3:2017-12-17",
+    "source": "lexuz",
+    "act_id": "82956",
+    "act_title": "Об информатизации",
+    "article": "Статья 3",
+    "date": "2017-12-17",
+    "options": [
+      "информационный ресурс — информация, банк данных, база данных в электронной форме в составе информационной системы, в том числе аудио-, видео-, графическая и текстовая информация, размещаемая либо публикуемая в информационных системах с открытым доступом;",
+      "информационный ресурс — информация, банк данных, база данных в электронной форме в составе информационной системы;"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2014-09-05",
+    "revision_newer": "2021-03-30"
+  },
+  {
+    "id": "lexuz:82956:Статья 12¹:2026-11-04",
+    "source": "lexuz",
+    "act_id": "82956",
+    "act_title": "Об информатизации",
+    "article": "Статья 12¹",
+    "date": "2026-11-04",
+    "options": [
+      "пропаганды войны, насилия и терроризма, а также идей религиозного экстремизма, сепаратизма и фундаментализма;",
+      "пропаганды войны, насилия и терроризма, а также идей экстремизма, сепаратизма и фундаментализма;"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2026-01-21",
+    "revision_newer": "2026-11-03"
+  },
+  {
+    "id": "lexuz:52709:Статья 9:2009-07-19",
+    "source": "lexuz",
+    "act_id": "52709",
+    "act_title": "О принципах и гарантиях свободы информации",
+    "article": "Статья 9",
+    "date": "2009-07-19",
+    "options": [
+      "В случае невозможности предоставления запрашиваемой информации в срок, предусмотренный в частях третьей и четвертой настоящей статьи, обратившемуся за ее получением направляется уведомление об отсрочке.",
+      "В случае невозможности предоставления запрашиваемой информации в срок, предусмотренный в частях четвертой и пятой настоящей статьи, обратившемуся за ее получением направляется уведомление об отсрочке."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2003-02-07",
+    "revision_newer": "2015-12-30"
+  },
+  {
+    "id": "lexuz:52709:Статья 9:2016-03-05",
+    "source": "lexuz",
+    "act_id": "52709",
+    "act_title": "О принципах и гарантиях свободы информации",
+    "article": "Статья 9",
+    "date": "2016-03-05",
+    "options": [
+      "Каждый имеет право непосредственно либо через своих представителей обращаться с запросом на получение информации в устной, письменной форме, в том числе в электронной форме через информационную систему.",
+      "Каждый имеет право непосредственно либо через своих представителей обращаться с письменным или устным запросом на получение информации."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2015-12-30",
+    "revision_newer": "2016-05-10"
+  },
+  {
+    "id": "lexuz:52709:Статья 6:2017-04-29",
+    "source": "lexuz",
+    "act_id": "52709",
+    "act_title": "О принципах и гарантиях свободы информации",
+    "article": "Статья 6",
+    "date": "2017-04-29",
+    "options": [
+      "сведения, имеющиеся в открытых фондах библиотек, архивов и информационных систем юридических лиц, функционирующих на территории Республики Узбекистан.",
+      "сведения, имеющиеся в открытых фондах информационно-библиотечных учреждений, архивов, ведомственных архивов и информационных систем юридических лиц, функционирующих на территории Республики Узбекистан."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2016-05-10",
+    "revision_newer": "2018-04-19"
+  },
+  {
+    "id": "lexuz:52709:Статья 15:2026-11-04",
+    "source": "lexuz",
+    "act_id": "52709",
+    "act_title": "О принципах и гарантиях свободы информации",
+    "article": "Статья 15",
+    "date": "2026-11-04",
+    "options": [
+      "противодействия распространению информации, содержащей пропаганду войны и насилия, жестокости, идей терроризма и экстремизма, направленной на разжигание социальной, национальной, расовой и религиозной вражды.",
+      "противодействия распространению информации, содержащей пропаганду войны и насилия, жестокости, идей терроризма и религиозного экстремизма, направленной на разжигание социальной, национальной, расовой и религиозной вражды."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2021-04-21",
+    "revision_newer": "2026-11-03"
+  },
+  {
+    "id": "lexuz:14643:Статья 1:2002-05-29",
+    "source": "lexuz",
+    "act_id": "14643",
+    "act_title": "О защите прав потребителей",
+    "article": "Статья 1",
+    "date": "2002-05-29",
+    "options": [
+      "изготовитель — предприятие, организация, учреждение или частный предприниматель, производящие товар для реализации потребителю;",
+      "изготовитель — предприятие, организация, учреждение или индивидуальный предприниматель, производящие товар для реализации потребителю;"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "1996-05-17",
+    "revision_newer": "2002-05-28"
+  },
+  {
+    "id": "lexuz:14643:Статья 27:2003-06-25",
+    "source": "lexuz",
+    "act_id": "14643",
+    "act_title": "О защите прав потребителей",
+    "article": "Статья 27",
+    "date": "2003-06-25",
+    "options": [
+      "Агентство «Узстандарт» и другие органы государственного управления, указанные в части первой статьи 26 настоящего Закона, вправе налагать штрафы в случаях:",
+      "Узгосстандарт и другие органы государственного управления, указанные в части первой статьи 26 настоящего Закона, вправе налагать штрафы в случаях:"
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2002-05-28",
+    "revision_newer": "2003-06-24"
+  },
+  {
+    "id": "lexuz:14643:Статья 25:2005-12-21",
+    "source": "lexuz",
+    "act_id": "14643",
+    "act_title": "О защите прав потребителей",
+    "article": "Статья 25",
+    "date": "2005-12-21",
+    "options": [
+      "Статья 25. Полномочия Государственного комитета Республики Узбекистан по демонополизации и развитию конкуренции и его территориальных органов",
+      "Статья 25. Полномочия Государственного комитета Республики Узбекистан по демонополизации, поддержке конкуренции и предпринимательства и его территориальных органов"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2003-06-24",
+    "revision_newer": "2005-12-20"
+  },
+  {
+    "id": "lexuz:14643:Статья 25:2006-10-12",
+    "source": "lexuz",
+    "act_id": "14643",
+    "act_title": "О защите прав потребителей",
+    "article": "Статья 25",
+    "date": "2006-10-12",
+    "options": [
+      "осуществляют иные полномочия в соответствии с законодательством.",
+      "осуществляют также иные полномочия в соответствии с законодательством."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2005-12-20",
+    "revision_newer": "2006-10-11"
+  },
+  {
+    "id": "lexuz:111181:Статья 53:1997-10-14",
+    "source": "lexuz",
+    "act_id": "111181",
+    "act_title": "Гражданский кодекс Республики Узбекистан (часть первая)",
+    "article": "Статья 53",
+    "date": "1997-10-14",
+    "options": [
+      "по решению суда в случае осуществления деятельности без разрешения (лицензии) или деятельности, запрещенной законом, а также и в иных случаях, предусмотренных настоящим Кодексом.",
+      "по решению суда в случае осуществления деятельности без разрешения (лицензии) или деятельности, запрещенной законом, либо неосуществления финансово-хозяйственной деятельности в течение шести месяцев, а также и в иных случаях, предусмотренных настоящим Кодексом."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "1997-03-01",
+    "revision_newer": "1998-05-30"
+  },
+  {
+    "id": "lexuz:111181:Статья 38:1999-01-19",
+    "source": "lexuz",
+    "act_id": "111181",
+    "act_title": "Гражданский кодекс Республики Узбекистан (часть первая)",
+    "article": "Статья 38",
+    "date": "1999-01-19",
+    "options": [
+      "Аннулирование и восстановление записей актов гражданского состояния производятся органом записи актов гражданского состояния, а при наличии спора между заинтересованными лицами или существенных расхождений в записях актов гражданского состояния — на основании решения суда.",
+      "Аннулирование и восстановление записей актов гражданского состояния производятся органом записи актов гражданского состояния на основании решения суда."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "1998-05-30",
+    "revision_newer": "1999-01-18"
+  },
+  {
+    "id": "lexuz:111181:Статья 43:1999-05-24",
+    "source": "lexuz",
+    "act_id": "111181",
+    "act_title": "Гражданский кодекс Республики Узбекистан (часть первая)",
+    "article": "Статья 43",
+    "date": "1999-05-24",
+    "options": [
+      "В уставе и других учредительных документах юридического лица должны определяться наименование юридического лица, место его нахождения (почтовый адрес), порядок управления деятельностью юридического лица, а также содержаться другие сведения, предусмотренные законом о юридических лицах соответствующего вида. В учредительных документах некоммерческих организаций и унитарных предприятий, а в предусмотренных законом случаях — и других коммерческих организаций, должны быть определены предмет и цели деятельности юридического лица.",
+      "В уставе и других учредительных документах юридического лица должны определяться наименование юридического лица, место его нахождения, порядок управления деятельностью юридического лица, а также содержаться другие сведения, предусмотренные законом о юридических лицах соответствующего вида. В учредительных документах некоммерческих организаций и унитарных предприятий, а в предусмотренных законом случаях — и других коммерческих организаций, должны быть определены предмет и цели деятельности юридического лица."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "1999-01-18",
+    "revision_newer": "1999-09-28"
+  },
+  {
+    "id": "lexuz:111181:Статья 77:2001-01-21",
+    "source": "lexuz",
+    "act_id": "111181",
+    "act_title": "Гражданский кодекс Республики Узбекистан (часть первая)",
+    "article": "Статья 77",
+    "date": "2001-01-21",
+    "options": [
+      "Наименование ассоциации (союза) и иного объединения должно содержать указание на основной предмет их деятельности с включением слова «ассоциация», «союз» или слова, указывающего на вид объединения.",
+      "Наименование ассоциации (союза) должно содержать указание на основной предмет их деятельности с включением слова «ассоциация»или «союз»."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "1999-09-28",
+    "revision_newer": "2001-01-20"
+  },
+  {
+    "id": "lexuz:6257291:Статья 39:2023-08-14",
+    "source": "lexuz",
+    "act_id": "6257291",
+    "act_title": "Трудовой кодекс Республики Узбекистан",
+    "article": "Статья 39",
+    "date": "2023-08-14",
+    "options": [
+      "Социальное партнерство на республиканском уровне носит трехсторонний характер. Сторонами социального партнерства на республиканском уровне являются республиканские объединения работников и работодателей и Кабинет Министров Республики Узбекистан, заинтересованные министерства, государственные комитеты и ведомства.",
+      "Социальное партнерство на республиканском уровне носит трехсторонний характер. Сторонами социального партнерства на республиканском уровне являются республиканские объединения работников и работодателей и Кабинет Министров Республики Узбекистан, заинтересованные министерства и ведомства."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2023-04-30",
+    "revision_newer": "2023-11-29"
+  },
+  {
+    "id": "lexuz:6257291:Статья 100:2024-01-10",
+    "source": "lexuz",
+    "act_id": "6257291",
+    "act_title": "Трудовой кодекс Республики Узбекистан",
+    "article": "Статья 100",
+    "date": "2024-01-10",
+    "options": [
+      "В случае признания работодателя неплатежеспособным (банкротом) работники, состоящие с ним в трудовых отношениях, пользуются преимущественным правом перед претензиями всех других кредиторов в отношении заработной платы и других причитающихся им выплат.",
+      "В случае признания работодателя неплатежеспособным работники, состоящие с ним в трудовых отношениях, пользуются преимущественным правом перед претензиями всех других кредиторов в отношении заработной платы и других причитающихся им выплат."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2023-11-29",
+    "revision_newer": "2024-02-22"
+  },
+  {
+    "id": "lexuz:6257291:Статья 119:2024-09-22",
+    "source": "lexuz",
+    "act_id": "6257291",
+    "act_title": "Трудовой кодекс Республики Узбекистан",
+    "article": "Статья 119",
+    "date": "2024-09-22",
+    "options": [
+      "лиц, по причине их судимости, в том числе погашенной и снятой, за исключением случаев, предусмотренных законодательством, либо в связи с судимостью их родственников, в том числе погашенной;",
+      "лиц, по причине их судимости, в том числе погашенной и снятой, за исключением случаев, предусмотренных законодательством, либо в связи с судимостью их близких родственников, в том числе погашенной;"
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2024-07-04",
+    "revision_newer": "2024-09-21"
+  },
+  {
+    "id": "lexuz:6257291:Статья 392:2024-12-03",
+    "source": "lexuz",
+    "act_id": "6257291",
+    "act_title": "Трудовой кодекс Республики Узбекистан",
+    "article": "Статья 392",
+    "date": "2024-12-03",
+    "options": [
+      "Отказ в приеме на работу, увольнение или снижение заработной платы по причинам, связанным с беременностью или наличием детей, запрещаются.",
+      "Отказ в приеме на работу или уменьшение размера оплаты труда по причинам, связанным с беременностью или наличием детей, запрещается."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2024-09-21",
+    "revision_newer": "2025-02-14"
+  },
+  {
+    "id": "ecfr:12:1026.52:§ 1026.52(b):2018-10-29",
+    "source": "ecfr",
+    "act_id": "12:1026.52",
+    "act_title": "12 CFR § 1026.52 Limitations on fees.",
+    "article": "§ 1026.52(b)",
+    "date": "2018-10-29",
+    "options": [
+      "(B) $39 if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type that occurred during the same billing cycle or one of the next six billing cycles; or",
+      "(B) $38 if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type that occurred during the same billing cycle or one of the next six billing cycles; or"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2018-08-27",
+    "revision_newer": "2019-01-01"
+  },
+  {
+    "id": "ecfr:12:1026.52:§ 1026.52(b):2019-12-27",
+    "source": "ecfr",
+    "act_id": "12:1026.52",
+    "act_title": "12 CFR § 1026.52 Limitations on fees.",
+    "article": "§ 1026.52(b)",
+    "date": "2019-12-27",
+    "options": [
+      "(B) $40 if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type that occurred during the same billing cycle or one of the next six billing cycles; or",
+      "(B) $39 if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type that occurred during the same billing cycle or one of the next six billing cycles; or"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2019-12-23",
+    "revision_newer": "2020-01-01"
+  },
+  {
+    "id": "ecfr:12:1026.52:§ 1026.52(b):2022-01-02",
+    "source": "ecfr",
+    "act_id": "12:1026.52",
+    "act_title": "12 CFR § 1026.52 Limitations on fees.",
+    "article": "§ 1026.52(b)",
+    "date": "2022-01-02",
+    "options": [
+      "(2) Prohibited fees - (i) Fees that exceed dollar amount associated with violation - (A) Generally. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan that exceeds the dollar amount associated with the violation.",
+      "(2) Prohibited fees—(i) Fees that exceed dollar amount associated with violation—(A) Generally. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan that exceeds the dollar amount associated with the violation."
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2021-11-02",
+    "revision_newer": "2022-01-01"
+  },
+  {
+    "id": "ecfr:12:1026.52:§ 1026.52(b):2024-04-14",
+    "source": "ecfr",
+    "act_id": "12:1026.52",
+    "act_title": "12 CFR § 1026.52 Limitations on fees.",
+    "article": "§ 1026.52(b)",
+    "date": "2024-04-14",
+    "options": [
+      "(D) The amounts in paragraphs (b)(1)(ii)(A) and (b)(1)(ii)(B) of this section will be adjusted annually by the Bureau to reflect changes in the Consumer Price Index.",
+      "(D) The amounts in paragraphs (b)(1)(ii)(A) and (B) of this section will be adjusted annually by the Bureau to reflect changes in the Consumer Price Index."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2024-03-15",
+    "revision_newer": "2024-05-14"
+  },
+  {
+    "id": "ecfr:12:1026.2:§ 1026.2(a):2018-03-17",
+    "source": "ecfr",
+    "act_id": "12:1026.2",
+    "act_title": "12 CFR § 1026.2 Definitions and rules of construction.",
+    "article": "§ 1026.2(a)",
+    "date": "2018-03-17",
+    "options": [
+      "(11) Consumer means a cardholder or natural person to whom consumer credit is offered or extended. However, for purposes of rescission under §§ 1026.15 and 1026.23, the term also includes a natural person in whose principal dwelling a security interest is or will be retained or acquired, if that person's ownership interest in the dwelling is or will be subject to the security interest. For purposes of §§ 1026.20(c) through (e), 1026.36(c), 1026.39, and 1026.41, the term includes a confirmed successor in interest.",
+      "(11) Consumer means a cardholder or natural person to whom consumer credit is offered or extended. However, for purposes of rescission under §§ 1026.15 and 1026.23, the term also includes a natural person in whose principal dwelling a security interest is or will be retained or acquired, if that person's ownership interest in the dwelling is or will be subject to the security interest."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2018-02-13",
+    "revision_newer": "2018-04-19"
+  },
+  {
+    "id": "ecfr:12:1026.2:§ 1026.2(a):2019-04-02",
+    "source": "ecfr",
+    "act_id": "12:1026.2",
+    "act_title": "12 CFR § 1026.2 Definitions and rules of construction.",
+    "article": "§ 1026.2(a)",
+    "date": "2019-04-02",
+    "options": [
+      "(15)(i) Credit card means any card, plate, or other single credit device that may be used from time to time to obtain credit. The term credit card includes a hybrid prepaid-credit card as defined in § 1026.61.",
+      "(15)(i) Credit card means any card, plate, or other single credit device that may be used from time to time to obtain credit."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2018-04-19",
+    "revision_newer": "2019-04-01"
+  },
+  {
+    "id": "ecfr:12:1026.2:§ 1026.2(a):2025-05-16",
+    "source": "ecfr",
+    "act_id": "12:1026.2",
+    "act_title": "12 CFR § 1026.2 Definitions and rules of construction.",
+    "article": "§ 1026.2(a)",
+    "date": "2025-05-16",
+    "options": [
+      "(15)(i) Credit card means any card, plate, or other single credit device that may be used from time to time to obtain credit. The term credit card includes a hybrid prepaid-credit card as defined in § 1026.61.",
+      "(15)(i) Credit card means any card, plate, or other single credit device that may be used from time to time to obtain credit. The term credit card includes both a hybrid prepaid-credit card as defined in § 1026.61 and a hybrid debit-credit card as defined in § 1026.62."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2024-12-30",
+    "revision_newer": "2025-10-01"
+  },
+  {
+    "id": "ecfr:12:1026.43:§ 1026.43(e):2020-11-26",
+    "source": "ecfr",
+    "act_id": "12:1026.43",
+    "act_title": "12 CFR § 1026.43 Minimum standards for transactions secured by a dwelling.",
+    "article": "§ 1026.43(e)",
+    "date": "2020-11-26",
+    "options": [
+      "(B) Unless otherwise expired under paragraph (e)(4)(iii)(A) of this section, the special rules in this paragraph (e)(4) are available only for covered transactions for which the creditor receives the consumer's application before the mandatory compliance date of a final rule issued by the Bureau amending paragraph (e)(2) of this section. The Bureau will also amend this paragraph prior to that mandatory compliance date to reflect the new status.",
+      "(B) Unless otherwise expired under paragraph (e)(4)(iii)(A) of this section, the special rules in this paragraph (e)(4) are available only for covered transactions consummated on or before January 10, 2021."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2020-10-26",
+    "revision_newer": "2020-12-28"
+  },
+  {
+    "id": "ecfr:12:1026.43:§ 1026.43(e):2021-03-02",
+    "source": "ecfr",
+    "act_id": "12:1026.43",
+    "act_title": "12 CFR § 1026.43 Minimum standards for transactions secured by a dwelling.",
+    "article": "§ 1026.43(e)",
+    "date": "2021-03-02",
+    "options": [
+      "(v) For which the creditor considers and verifies at or before consummation the following:",
+      "(v) For which the creditor, at or before consummation:"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2021-02-05",
+    "revision_newer": "2021-03-01"
+  },
+  {
+    "id": "ecfr:12:1026.43:§ 1026.43(e):2021-12-02",
+    "source": "ecfr",
+    "act_id": "12:1026.43",
+    "act_title": "12 CFR § 1026.43 Minimum standards for transactions secured by a dwelling.",
+    "article": "§ 1026.43(e)",
+    "date": "2021-12-02",
+    "options": [
+      "(7) Qualified mortgage defined—seasoned loans—(i) General. Notwithstanding paragraph (e)(2) of this section, and except as provided in paragraph (e)(7)(iv) of this section, a qualified mortgage is a first-lien covered transaction that:",
+      "(7) Qualified mortgage defined - seasoned loans - (i) General. Notwithstanding paragraph (e)(2) of this section, and except as provided in paragraph (e)(7)(iv) of this section, a qualified mortgage is a first-lien covered transaction that:"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2021-11-02",
+    "revision_newer": "2022-01-01"
+  },
+  {
+    "id": "ecfr:12:1026.41:§ 1026.41(e):2017-05-26",
+    "source": "ecfr",
+    "act_id": "12:1026.41",
+    "act_title": "12 CFR § 1026.41 Periodic statements for residential mortgage loans.",
+    "article": "§ 1026.41(e)",
+    "date": "2017-05-26",
+    "options": [
+      "(A) Mortgage loans voluntarily serviced by the servicer for a non-affiliate of the servicer and for which the servicer does not receive any compensation or fees.",
+      "(A) Mortgage loans voluntarily serviced by the servicer for a creditor or assignee that is not an affiliate of the servicer and for which the servicer does not receive any compensation or fees."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2017-01-01",
+    "revision_newer": "2017-10-19"
+  },
+  {
+    "id": "ecfr:12:1026.41:§ 1026.41(e):2018-03-31",
+    "source": "ecfr",
+    "act_id": "12:1026.41",
+    "act_title": "12 CFR § 1026.41 Periodic statements for residential mortgage loans.",
+    "article": "§ 1026.41(e)",
+    "date": "2018-03-31",
+    "options": [
+      "(5) Certain consumers in bankruptcy - (i) Exemption. Except as provided in paragraph (e)(5)(ii) of this section, a servicer is exempt from the requirements of this section with regard to a mortgage loan if:",
+      "(5) Consumers in bankruptcy. A servicer is exempt from the requirements of this section for a mortgage loan while the consumer is a debtor in bankruptcy under Title 11 of the United States Code."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2018-03-12",
+    "revision_newer": "2018-04-19"
+  },
+  {
+    "id": "ecfr:12:1026.41:§ 1026.41(d):2020-02-29",
+    "source": "ecfr",
+    "act_id": "12:1026.41",
+    "act_title": "12 CFR § 1026.41 Periodic statements for residential mortgage loans.",
+    "article": "§ 1026.41(d)",
+    "date": "2020-02-29",
+    "options": [
+      "(3) Past payment breakdown. The following items, grouped together in close proximity to each other and located on the first page of the statement:",
+      "(3) Past Payment Breakdown. The following items, grouped together in close proximity to each other and located on the first page of the statement:"
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2018-04-19",
+    "revision_newer": "2020-02-28"
+  },
+  {
+    "id": "ecfr:12:1026.37:§ 1026.37(d):2017-09-10",
+    "source": "ecfr",
+    "act_id": "12:1026.37",
+    "act_title": "12 CFR § 1026.37 Content of disclosures for certain mortgage transactions (Loan Estimate).",
+    "article": "§ 1026.37(d)",
+    "date": "2017-09-10",
+    "options": [
+      "(i) The amount calculated in accordance with (h)(2)(iv) of this section;",
+      "(i) The amount calculated in accordance with paragraph (h)(2)(iv) of this section;"
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2017-08-11",
+    "revision_newer": "2017-10-10"
+  },
+  {
+    "id": "ecfr:12:1026.37:§ 1026.37(f):2021-03-02",
+    "source": "ecfr",
+    "act_id": "12:1026.37",
+    "act_title": "12 CFR § 1026.37 Content of disclosures for certain mortgage transactions (Loan Estimate).",
+    "article": "§ 1026.37(f)",
+    "date": "2021-03-02",
+    "options": [
+      "(i) For any item that is a component of title insurance or is for conducting the closing, the introductory description “Title - ” shall appear at the beginning of the label for that item.",
+      "(i) For any item that is a component of title insurance or is for conducting the closing, the introductory description “Title —” shall appear at the beginning of the label for that item."
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2017-10-10",
+    "revision_newer": "2021-03-01"
+  },
+  {
+    "id": "ecfr:12:1026.38:§ 1026.38(d):2017-09-10",
+    "source": "ecfr",
+    "act_id": "12:1026.38",
+    "act_title": "12 CFR § 1026.38 Content of disclosures for certain mortgage transactions (Closing Disclosure).",
+    "article": "§ 1026.38(d)",
+    "date": "2017-09-10",
+    "options": [
+      "(2) Alternative table for transactions without a seller or for simultaneous subordinate financing. For transactions that do not involve a seller or for simultaneous subordinate financing, if the creditor disclosed the optional alternative table under § 1026.37(d)(2), the creditor shall disclose, with the label “Cash to Close,” instead of the sum of the dollar amounts described in paragraph (d)(1)(ii) of this section:",
+      "(2) Alternative table for transactions without a seller. For transactions that do not involve a seller and where the creditor disclosed the optional alternative table pursuant to § 1026.37(d)(2), the creditor shall disclose, with the label “Cash to Close,” instead of the sum of the dollar amounts described in paragraph (d)(1)(ii) of this section:"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2017-08-11",
+    "revision_newer": "2017-10-10"
+  },
+  {
+    "id": "ecfr:12:1026.4:§ 1026.4(c):2019-04-02",
+    "source": "ecfr",
+    "act_id": "12:1026.4",
+    "act_title": "12 CFR § 1026.4 Finance charge.",
+    "article": "§ 1026.4(c)",
+    "date": "2019-04-02",
+    "options": [
+      "(3) Charges imposed by a financial institution for paying items that overdraw an account, unless the payment of such items and the imposition of the charge were previously agreed upon in writing. This paragraph does not apply to credit offered in connection with a prepaid account as defined in § 1026.61.",
+      "(3) Charges imposed by a financial institution for paying items that overdraw an account, unless the payment of such items and the imposition of the charge were previously agreed upon in writing."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2018-02-13",
+    "revision_newer": "2019-04-01"
+  },
+  {
+    "id": "ecfr:12:1026.4:§ 1026.4(c):2025-10-02",
+    "source": "ecfr",
+    "act_id": "12:1026.4",
+    "act_title": "12 CFR § 1026.4 Finance charge.",
+    "article": "§ 1026.4(c)",
+    "date": "2025-10-02",
+    "options": [
+      "(3) Charges imposed by a financial institution for paying items that overdraw an account, unless the payment of such items and the imposition of the charge were previously agreed upon in writing. This paragraph (c)(3) does not apply to credit offered in connection with a prepaid account as defined in § 1026.61. This paragraph (c)(3) also does not apply to above breakeven overdraft credit as defined in § 1026.62.",
+      "(3) Charges imposed by a financial institution for paying items that overdraw an account, unless the payment of such items and the imposition of the charge were previously agreed upon in writing. This paragraph does not apply to credit offered in connection with a prepaid account as defined in § 1026.61."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2024-12-30",
+    "revision_newer": "2025-10-01"
+  },
+  {
+    "id": "ecfr:12:1026.60:§ 1026.60(b):2018-09-07",
+    "source": "ecfr",
+    "act_id": "12:1026.60",
+    "act_title": "12 CFR § 1026.60 Credit and charge card applications and solicitations.",
+    "article": "§ 1026.60(b)",
+    "date": "2018-09-07",
+    "options": [
+      "(iv) Penalty rates—(A) In general. Except as provided in paragraph (b)(1)(iv)(B) and (C) of this section, if a rate may increase as a penalty for one or more events specified in the account agreement, such as a late payment or an extension of credit that exceeds the credit limit, the card issuer must disclose pursuant to this paragraph (b)(1) the increased rate that may apply, a brief description of the event or events that may result in the increased rate, and a brief description of how long the increased rate will remain in effect.",
+      "(iv) Penalty rates - (A) In general. Except as provided in paragraph (b)(1)(iv)(B) and (C) of this section, if a rate may increase as a penalty for one or more events specified in the account agreement, such as a late payment or an extension of credit that exceeds the credit limit, the card issuer must disclose pursuant to this paragraph (b)(1) the increased rate that may apply, a brief description of the event or events that may result in the increased rate, and a brief description of how long the increased rate will remain in effect."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2018-02-13",
+    "revision_newer": "2019-04-01"
+  },
+  {
+    "id": "ecfr:12:1026.60:§ 1026.60(a):2025-10-02",
+    "source": "ecfr",
+    "act_id": "12:1026.60",
+    "act_title": "12 CFR § 1026.60 Credit and charge card applications and solicitations.",
+    "article": "§ 1026.60(a)",
+    "date": "2025-10-02",
+    "options": [
+      "(ii) Overdraft lines of credit tied to asset accounts accessed by check-guarantee cards or by debit cards;",
+      "(ii) Covered overdraft credit as defined in § 1026.62 tied to asset accounts accessed by check-guarantee cards or by debit cards other than hybrid debit-credit cards as defined in § 1026.62;"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2024-12-30",
+    "revision_newer": "2025-10-01"
+  },
+  {
+    "id": "ecfr:17:240.14a-101:§ 240.14a-101(b):2019-02-21",
+    "source": "ecfr",
+    "act_id": "17:240.14a-101",
+    "act_title": "17 CFR § 240.14a-101 Schedule 14A. Information required in proxy statement.",
+    "article": "§ 240.14a-101(b)",
+    "date": "2019-02-21",
+    "options": [
+      "(b) The information required by Items 401, 404(a) and (b), 405 and 407(d)(4), (d)(5) and (h) of Regulation S-K (§ 229.401, § 229.404(a) and (b), § 229.405 and § 229.407(d)(4), (d)(5) and (h) of this chapter).",
+      "(b) The information required by Items 401, 404(a) and (b), 405 and 407 of Regulation S-K (§§ 229.401, 229.404(a) and (b), 229.405 and 229.407 of this chapter), other than the information required by:"
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2019-02-06",
+    "revision_newer": "2019-03-08"
+  },
+  {
+    "id": "ecfr:17:240.14a-101:§ 240.14a-101:2019-04-17",
+    "source": "ecfr",
+    "act_id": "17:240.14a-101",
+    "act_title": "17 CFR § 240.14a-101 Schedule 14A. Information required in proxy statement.",
+    "article": "§ 240.14a-101",
+    "date": "2019-04-17",
+    "options": [
+      "Link to an amendment published at 85 FR 26101, May 1, 2020.",
+      "Link to an amendment published at 84 FR 12728, Apr. 2, 2019."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2019-04-02",
+    "revision_newer": "2019-05-02"
+  },
+  {
+    "id": "ecfr:17:240.14a-101:§ 240.14a-101(a):2022-01-04",
+    "source": "ecfr",
+    "act_id": "17:240.14a-101",
+    "act_title": "17 CFR § 240.14a-101 Schedule 14A. Information required in proxy statement.",
+    "article": "§ 240.14a-101(a)",
+    "date": "2022-01-04",
+    "options": [
+      "(ii) Any director of the registrant, and any nominee for whose election as a director proxies are solicited;",
+      "(ii) In the case of a solicitation made otherwise than on behalf of the registrant, each of the soliciting person's nominees for election as a director;"
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2021-12-09",
+    "revision_newer": "2022-01-31"
+  },
+  {
+    "id": "ecfr:17:240.14a-101:§ 240.14a-101(b):2022-04-28",
+    "source": "ecfr",
+    "act_id": "17:240.14a-101",
+    "act_title": "17 CFR § 240.14a-101 Schedule 14A. Information required in proxy statement.",
+    "article": "§ 240.14a-101(b)",
+    "date": "2022-04-28",
+    "options": [
+      "(iii)The investment adviser, principal underwriter, or Sponsoring Insurance Company or person controlling, controlled by, or under common control with the investment adviser, principal underwriter, or Sponsoring Insurance Company where the individual named in paragraph (b)(10)(ii) of this Item holds or held office and the office held; and",
+      "(iii) The investment adviser, principal underwriter, or Sponsoring Insurance Company or person controlling, controlled by, or under common control with the investment adviser, principal underwriter, or Sponsoring Insurance Company where the individual named in paragraph (b)(10)(ii) of this Item holds or held office and the office held; and"
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2022-01-31",
+    "revision_newer": "2022-07-25"
+  },
+  {
+    "id": "ecfr:17:240.17a-4:§ 240.17a-4(e):2019-08-11",
+    "source": "ecfr",
+    "act_id": "17:240.17a-4",
+    "act_title": "17 CFR § 240.17a-4 Records to be preserved by certain exchange members, brokers and dealers.",
+    "article": "§ 240.17a-4(e)",
+    "date": "2019-08-11",
+    "options": [
+      "(5) All account record information required pursuant to § 240.17a-3(a)(17) and all records required pursuant to § 240.17a-3(a)(35), in each case until at least six years after the earlier of the date the account was closed or the date on which the information was collected, provided, replaced, or updated.",
+      "(5) All account record information required pursuant to § 240.17a-3(a)(17) until at least six years after the earlier of the date the account was closed or the date on which the information was replaced or updated."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2019-07-12",
+    "revision_newer": "2019-09-10"
+  },
+  {
+    "id": "ecfr:17:240.17a-4:§ 240.17a-4(f):2020-02-15",
+    "source": "ecfr",
+    "act_id": "17:240.17a-4",
+    "act_title": "17 CFR § 240.17a-4 Records to be preserved by certain exchange members, brokers and dealers.",
+    "article": "§ 240.17a-4(f)",
+    "date": "2020-02-15",
+    "options": [
+      "(3) If a member, broker, or dealer uses micrographic media or electronic storage media, it shall:",
+      "(3) If a member, broker, or dealer uses micrographic media or electronic storage media, it must:"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2020-02-04",
+    "revision_newer": "2020-02-14"
+  },
+  {
+    "id": "ecfr:17:240.17a-4:§ 240.17a-4(b):2020-03-11",
+    "source": "ecfr",
+    "act_id": "17:240.17a-4",
+    "act_title": "17 CFR § 240.17a-4 Records to be preserved by certain exchange members, brokers and dealers.",
+    "article": "§ 240.17a-4(b)",
+    "date": "2020-03-11",
+    "options": [
+      "(1) All records required to be made pursuant to § 240.17a-3(a)(4), (6) through (11), (16), (18) through (20), and (25) through (31), and analogous records created pursuant to § 240.17a-3(e).",
+      "(1) All records required to be made pursuant to § 240.17a-3(a)(4), (6) through (11), (16), (18) through (20), and (25) through (30), and analogous records created pursuant to § 240.17a-3(e)."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2020-02-14",
+    "revision_newer": "2020-04-06"
+  },
+  {
+    "id": "ecfr:17:240.17a-4:§ 240.17a-4(a):2021-06-12",
+    "source": "ecfr",
+    "act_id": "17:240.17a-4",
+    "act_title": "17 CFR § 240.17a-4 Records to be preserved by certain exchange members, brokers and dealers.",
+    "article": "§ 240.17a-4(a)",
+    "date": "2021-06-12",
+    "options": [
+      "(a) Every member, broker or dealer subject to § 240.17a-3 must preserve for a period of not less than 6 years, the first two years in an easily accessible place, all records required to be made pursuant to § 240.17a-3(a)(1) through (3), (5), and (21) and (22), and analogous records created pursuant to § 240.17a-3(d).",
+      "(a) Every member, broker or dealer subject to § 240.17a-3 must preserve for a period of not less than 6 years, the first two years in an easily accessible place, all records required to be made pursuant to § 240.17a-3(a)(1) through (3), (5), and (21) and (22), and analogous records created pursuant to § 240.17a-3(e)."
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2020-04-06",
+    "revision_newer": "2021-06-11"
+  },
+  {
+    "id": "ecfr:17:240.12b-2:§ 240.12b-2(i):2018-07-21",
+    "source": "ecfr",
+    "act_id": "17:240.12b-2",
+    "act_title": "17 CFR § 240.12b-2 Definitions.",
+    "article": "§ 240.12b-2(i)",
+    "date": "2018-07-21",
+    "options": [
+      "Smaller reporting company. As used in this part, the term smaller reporting company means an issuer that is not an investment company, an asset-backed issuer (as defined in § 229.1101 of this chapter), or a majority-owned subsidiary of a parent that is not a smaller reporting company and that:",
+      "Smaller reporting company: As used in this part, the term smaller reporting company means an issuer that is not an investment company, an asset-backed issuer (as defined in § 229.1101 of this chapter), or a majority-owned subsidiary of a parent that is not a smaller reporting company and that:"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2018-06-01",
+    "revision_newer": "2018-09-10"
+  },
+  {
+    "id": "ecfr:17:240.12b-2:§ 240.12b-2(i):2018-10-20",
+    "source": "ecfr",
+    "act_id": "17:240.12b-2",
+    "act_title": "17 CFR § 240.12b-2 Definitions.",
+    "article": "§ 240.12b-2(i)",
+    "date": "2018-10-20",
+    "options": [
+      "(3) The registrant's and its other subsidiaries' equity in the income from continuing operations before income taxes of the subsidiary exclusive of amounts attributable to any noncontrolling interests exceeds 10 percent of such income of the registrant and its subsidiaries consolidated for the most recently completed fiscal year.",
+      "(3) The registrant's and its other subsidiaries' equity in the income from continuing operations before income taxes, extraordinary items and cumulative effect of a change in accounting principle of the subsidiary exclusive of amounts attributable to any noncontrolling interests exceeds 10 percent of such income of the registrant and its subsidiaries consolidated for the most recently completed fiscal year."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2018-10-04",
+    "revision_newer": "2018-11-05"
+  },
+  {
+    "id": "ecfr:17:240.12b-2:§ 240.12b-2(i):2020-04-11",
+    "source": "ecfr",
+    "act_id": "17:240.12b-2",
+    "act_title": "17 CFR § 240.12b-2 Definitions.",
+    "article": "§ 240.12b-2(i)",
+    "date": "2020-04-11",
+    "options": [
+      "(iii) The issuer has filed at least one annual report pursuant to section 13(a) or 15(d) of the Act; and",
+      "(iii) The issuer has filed at least one annual report pursuant to section 13(a) or 15(d) of the Act."
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2020-03-26",
+    "revision_newer": "2020-04-27"
+  },
+  {
+    "id": "ecfr:17:240.12b-2:§ 240.12b-2:2021-11-10",
+    "source": "ecfr",
+    "act_id": "17:240.12b-2",
+    "act_title": "17 CFR § 240.12b-2 Definitions.",
+    "article": "§ 240.12b-2",
+    "date": "2021-11-10",
+    "options": [
+      "Accelerated filer and large accelerated filer—(1) Accelerated filer. The term accelerated filer means an issuer after it first meets the following conditions as of the end of its fiscal year:",
+      "Accelerated filer and large accelerated filer - (1) Accelerated filer. The term accelerated filer means an issuer after it first meets the following conditions as of the end of its fiscal year:"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2021-01-01",
+    "revision_newer": "2022-09-20"
+  },
+  {
+    "id": "ecfr:17:240.17a-5:§ 240.17a-5(e):2019-08-14",
+    "source": "ecfr",
+    "act_id": "17:240.17a-5",
+    "act_title": "17 CFR § 240.17a-5 Reports to be made by certain brokers and dealers.",
+    "article": "§ 240.17a-5(e)",
+    "date": "2019-08-14",
+    "options": [
+      "(A) The securities business of the broker or dealer has been limited to acting as broker (agent) for a single issuer in soliciting subscriptions for securities of that issuer, the broker has promptly transmitted to the issuer all funds and promptly delivered to the subscriber all securities received in connection with the transaction, and the broker has not otherwise held funds or securities for or owed money or securities to customers; or",
+      "(A) The securities business of the broker or dealer has been limited to acting as broker (agent) for the issuer in soliciting subscriptions for securities of the issuer, the broker has promptly transmitted to the issuer all funds and promptly delivered to the subscriber all securities received in connection with the transaction, and the broker has not otherwise held funds or securities for or owed money or securities to customers; or"
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2019-06-14",
+    "revision_newer": "2019-08-13"
+  },
+  {
+    "id": "ecfr:17:240.17a-5:§ 240.17a-5(d):2020-01-15",
+    "source": "ecfr",
+    "act_id": "17:240.17a-5",
+    "act_title": "17 CFR § 240.17a-5 Reports to be made by certain brokers and dealers.",
+    "article": "§ 240.17a-5(d)",
+    "date": "2020-01-15",
+    "options": [
+      "(5) The information the broker or dealer used to state whether it was in compliance with §§ 240.15c3-1 and 240.15c3-3(e) was derived from the books and records of the broker or dealer.",
+      "(5) The information the broker or dealer used to state whether it was in compliance with §§ 240.15c3-1, 240.15c3-3(e) and, if applicable, 240.15c3-3(p)(3) was derived from the books and records of the broker or dealer."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2019-12-16",
+    "revision_newer": "2020-02-14"
+  },
+  {
+    "id": "ecfr:17:240.17a-5:§ 240.17a-5(c):2020-02-26",
+    "source": "ecfr",
+    "act_id": "17:240.17a-5",
+    "act_title": "17 CFR § 240.17a-5 Reports to be made by certain brokers and dealers.",
+    "article": "§ 240.17a-5(c)",
+    "date": "2020-02-26",
+    "options": [
+      "(iv)>The term “customer” also includes any person for whom the broker or dealer holds securities for safekeeping or as collateral or for whom the broker or dealer carries a free credit balance in the month in which customers are determined for purposes of this paragraph (c).",
+      "(iv) The term “customer” also includes any person for whom the broker or dealer holds securities for safekeeping or as collateral or for whom the broker or dealer carries a free credit balance in the month in which customers are determined for purposes of this paragraph (c)."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2020-02-14",
+    "revision_newer": "2020-02-25"
+  },
+  {
+    "id": "ecfr:17:240.17a-5:§ 240.17a-5(a):2020-08-01",
+    "source": "ecfr",
+    "act_id": "17:240.17a-5",
+    "act_title": "17 CFR § 240.17a-5 Reports to be made by certain brokers and dealers.",
+    "article": "§ 240.17a-5(a)",
+    "date": "2020-08-01",
+    "options": [
+      "(a) Monthly and quarterly reports - (1) (i) Every broker or dealer subject to this paragraph (a) who clears transactions or carries customer accounts must file with the Commission Part I of Form X-17A-5 (§ 249.617 of this chapter) within 10 business days after the end of each month.",
+      "(a) Monthly and quarterly reports. (1)(i) Every broker or dealer subject to this paragraph (a) who clears transactions or carries customer accounts must file with the Commission Part I of Form X-17A-5 (§ 249.617 of this chapter) within 10 business days after the end of each month."
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2020-02-25",
+    "revision_newer": "2020-07-31"
+  },
+  {
+    "id": "ecfr:17:240.14a-2:§ 240.14a-2(b):2022-02-01",
+    "source": "ecfr",
+    "act_id": "17:240.14a-2",
+    "act_title": "17 CFR § 240.14a-2 Solicitations to which § 240.14a-3 to § 240.14a-15 apply.",
+    "article": "§ 240.14a-2(b)",
+    "date": "2022-02-01",
+    "options": [
+      "(b) Sections 240.14a-3 through 240.14a-6 (other than § 240.14a-6(g) and (p)), 240.14a-8, 240.14a-10, 240.14a-12 through 240.14a-15, and 240.14a-19 do not apply to the following:",
+      "(b) Sections 240.14a-3 to 240.14a-6 (other than paragraphs 14a-6(g) and 14a-6(p)), § 240.14a-8, § 240.14a-10, and §§ 240.14a-12 to 240.14a-15 do not apply to the following:"
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2021-12-01",
+    "revision_newer": "2022-01-31"
+  },
+  {
+    "id": "ecfr:17:240.14a-2:§ 240.14a-2(b):2022-08-19",
+    "source": "ecfr",
+    "act_id": "17:240.14a-2",
+    "act_title": "17 CFR § 240.14a-2 Solicitations to which § 240.14a-3 to § 240.14a-15 apply.",
+    "article": "§ 240.14a-2(b)",
+    "date": "2022-08-19",
+    "options": [
+      "(9) Paragraphs (b)(1) and (b)(3) of this section shall not be available to a person furnishing proxy voting advice covered by § 240.14a-1(l)(1)(iii)(A) (“proxy voting advice business”) unless both of the conditions in (b)(9)(i) and (ii) of this section are satisfied:",
+      "(9) Paragraphs (b)(1) and (b)(3) of this section shall not be available to a person furnishing proxy voting advice covered by § 240.14a-1(l)(1)(iii)(A) (“proxy voting advice business”) unless the proxy voting advice business includes in its proxy voting advice or in an electronic medium used to deliver the proxy voting advice prominent disclosure of:"
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2022-07-19",
+    "revision_newer": "2022-09-19"
+  },
+  {
+    "id": "ecfr:17:240.17a-12:§ 240.17a-12(a):2020-01-15",
+    "source": "ecfr",
+    "act_id": "17:240.17a-12",
+    "act_title": "17 CFR § 240.17a-12 Reports to be made by certain OTC derivatives dealers.",
+    "article": "§ 240.17a-12(a)",
+    "date": "2020-01-15",
+    "options": [
+      "(i) Every OTC derivatives dealer shall file Part IIB of Form X-17A-5 (§ 249.617 of this chapter) within 17 business days after the end of each calendar quarter and within 17 business days after the date selected for the annual audit of financial statements where said date is other than the end of the calendar quarter.",
+      "(i) Every OTC derivatives dealer shall file Part II of Form X-17A-5 (§ 249.617 of this chapter) within 17 business days after the end of each calendar quarter and within 17 business days after the date selected for the annual audit of financial statements where said date is other than the end of the calendar quarter."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2019-12-16",
+    "revision_newer": "2020-02-14"
+  },
+  {
+    "id": "ecfr:17:240.17a-12:§ 240.17a-12(j):2022-07-26",
+    "source": "ecfr",
+    "act_id": "17:240.17a-12",
+    "act_title": "17 CFR § 240.17a-12 Reports to be made by certain OTC derivatives dealers.",
+    "article": "§ 240.17a-12(j)",
+    "date": "2022-07-26",
+    "options": [
+      "(j) Accountant's report, general provisions - (1) Technical requirements. The certified public accountant's report shall be dated; be signed manually; indicate the city and state where issued; and identify without detailed enumeration the financial statements and schedules covered by the report.",
+      "(j) Accountant's report, general provisions—(1) Technical requirements. The certified public accountant's report shall be dated; be signed manually; indicate the city and state where issued; and identify without detailed enumeration the financial statements and schedules covered by the report."
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2021-06-11",
+    "revision_newer": "2022-07-25"
+  },
+  {
+    "id": "ecfr:17:240.17a-12:§ 240.17a-12(j):2025-02-21",
+    "source": "ecfr",
+    "act_id": "17:240.17a-12",
+    "act_title": "17 CFR § 240.17a-12 Reports to be made by certain OTC derivatives dealers.",
+    "article": "§ 240.17a-12(j)",
+    "date": "2025-02-21",
+    "options": [
+      "(j) Accountant's report, general provisions—(1) Technical requirements. The certified public accountant's report shall be dated; be signed manually; indicate the city and state where issued; and identify without detailed enumeration the financial statements and schedules covered by the report.",
+      "(j) Accountant's report, general provisions—(1) Technical requirements. The certified public accountant's report shall be dated; be signed; indicate the city and State where issued; and identify without detailed enumeration the financial statements and schedules covered by the report."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2025-01-21",
+    "revision_newer": "2025-03-24"
+  },
+  {
+    "id": "ecfr:17:240.17a-3:§ 240.17a-3(a):2020-02-15",
+    "source": "ecfr",
+    "act_id": "17:240.17a-3",
+    "act_title": "17 CFR § 240.17a-3 Records to be made by certain exchange members, brokers and dealers.",
+    "article": "§ 240.17a-3(a)",
+    "date": "2020-02-15",
+    "options": [
+      "(G) A record of any arrest or indictment for any felony, or any misdemeanor pertaining to securities, commodities, banking, insurance or real estate (including, but not limited to, acting or being associated with a broker or dealer, investment company, investment adviser, futures sponsor, bank, or savings and loan association), fraud, false statements or omissions, wrongful taking of property or bribery, forgery, counterfeiting, or extortion, and the disposition of the foregoing; and",
+      "(G) A record of any arrest or indictment for any felony, or any misdemeanor pertaining to securities, commodities, banking, insurance or real estate (including, but not limited to, acting or being associated with a broker-dealer, investment company, investment adviser, futures sponsor, bank, or savings and loan association), fraud, false statements or omissions, wrongful taking of property or bribery, forgery, counterfeiting or extortion, and the disposition of the foregoing."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2020-02-04",
+    "revision_newer": "2020-02-14"
+  },
+  {
+    "id": "ecfr:17:240.3a51-1:§ 240.3a51-1(a):2018-11-06",
+    "source": "ecfr",
+    "act_id": "17:240.3a51-1",
+    "act_title": "17 CFR § 240.3a51-1 Definition of “penny stock”.",
+    "article": "§ 240.3a51-1(a)",
+    "date": "2018-11-06",
+    "options": [
+      "(3) Net income of $750,000 (excluding non-recurring items) in the most recently completed fiscal year or in two of the last three most recently completed fiscal years;",
+      "(3) Net income of $750,000 (excluding extraordinary or non-recurring items) in the most recently completed fiscal year or in two of the last three most recently completed fiscal years;"
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2018-10-04",
+    "revision_newer": "2018-11-05"
+  },
+  {
+    "id": "ecfr:17:240.3a51-1:§ 240.3a51-1(a):2019-01-16",
+    "source": "ecfr",
+    "act_id": "17:240.3a51-1",
+    "act_title": "17 CFR § 240.3a51-1 Definition of “penny stock”.",
+    "article": "§ 240.3a51-1(a)",
+    "date": "2019-01-16",
+    "options": [
+      "(a) That is an NMS stock, as defined in § 242.600(b)(48), provided that:",
+      "(a) That is an NMS stock, as defined in § 242.600(b)(47), provided that:"
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2018-11-19",
+    "revision_newer": "2019-01-15"
+  },
+  {
+    "id": "ecfr:17:240.3a51-1:§ 240.3a51-1(a):2021-05-09",
+    "source": "ecfr",
+    "act_id": "17:240.3a51-1",
+    "act_title": "17 CFR § 240.3a51-1 Definition of “penny stock”.",
+    "article": "§ 240.3a51-1(a)",
+    "date": "2021-05-09",
+    "options": [
+      "(a) That is an NMS stock, as defined in § 242.600(b)(55) of this chapter, provided that:",
+      "(a) That is an NMS stock, as defined in § 242.600(b)(48), provided that:"
+    ],
+    "answer": "B",
+    "targets_past": true,
+    "revision_older": "2021-04-09",
+    "revision_newer": "2021-06-09"
+  },
+  {
+    "id": "ecfr:17:240.3a51-1:§ 240.3a51-1(a):2024-06-15",
+    "source": "ecfr",
+    "act_id": "17:240.3a51-1",
+    "act_title": "17 CFR § 240.3a51-1 Definition of “penny stock”.",
+    "article": "§ 240.3a51-1(a)",
+    "date": "2024-06-15",
+    "options": [
+      "(a) That is an NMS stock, as defined in § 242.600(b)(55) of this chapter, provided that:",
+      "(a) That is an NMS stock, as defined in § 242.600(b)(65) of this chapter, provided that:"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2024-04-15",
+    "revision_newer": "2024-06-14"
+  },
+  {
+    "id": "ecfr:21:101.9:§ 101.9(c):2018-12-22",
+    "source": "ecfr",
+    "act_id": "21:101.9",
+    "act_title": "21 CFR § 101.9 Nutrition labeling of food.",
+    "article": "§ 101.9(c)",
+    "date": "2018-12-22",
+    "options": [
+      "7 DFE = Dietary Folate Equivalents; 1 DFE = 1 mcg naturally-occurring folate = 0.6 mcg folic acid.",
+      "7 DFE = Dietary Folate Equivalents; 1 DFE = 1 mcg naturally occurring folate = 0.6 mcg folic acid."
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2017-06-29",
+    "revision_newer": "2018-12-21"
+  },
+  {
+    "id": "ecfr:21:101.9:§ 101.9(l):2021-02-05",
+    "source": "ecfr",
+    "act_id": "21:101.9",
+    "act_title": "21 CFR § 101.9 Nutrition labeling of food.",
+    "article": "§ 101.9(l)",
+    "date": "2021-02-05",
+    "options": [
+      "(i) USDA Handbook No. 74, Energy Value of Foods - basis and derivation, by A. L. Merrill and B. K. Watt, (slightly revised, 1973) http://www.ars.usda.gov/SP2UserFiles/Place/80400525/Data/Classics/ah74.pdf.",
+      "(i) USDA Handbook No. 74, Energy Value of Foods—basis and derivation, by A. L. Merrill and B. K. Watt, (slightly revised, 1973) http://www.ars.usda.gov/SP2UserFiles/Place/80400525/Data/Classics/ah74.pdf."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2018-12-21",
+    "revision_newer": "2023-03-24"
+  },
+  {
+    "id": "ecfr:21:101.9:§ 101.9(j):2023-04-23",
+    "source": "ecfr",
+    "act_id": "21:101.9",
+    "act_title": "21 CFR § 101.9 Nutrition labeling of food.",
+    "article": "§ 101.9(j)",
+    "date": "2023-04-23",
+    "options": [
+      "Potassium—Pot. This abbreviation can also be used on the standard vertical side-by-side display as shown in paragraph (d)(12) of this section.",
+      "Potassium—Potas. This abbreviation can also be used on the standard vertical side-by-side display as shown in paragraph (d)(12) of this section."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2023-03-24",
+    "revision_newer": "2023-05-24"
+  },
+  {
+    "id": "ecfr:21:101.13:§ 101.13(b):2025-03-28",
+    "source": "ecfr",
+    "act_id": "21:101.13",
+    "act_title": "21 CFR § 101.13 Nutrient content claims—general principles.",
+    "article": "§ 101.13(b)",
+    "date": "2025-03-28",
+    "options": [
+      "(ii) Suggests that the food, because of its nutrient content, may be useful in maintaining healthy dietary practices and is made in association with an explicit claim or statement about a nutrient (e.g., “healthy, contains 3 grams (g) of fat”).",
+      "(ii) Suggests that a food, because of its nutrient content, may be useful in maintaining healthy dietary practices, where there is also implied or explicit information about the nutrition content of the food (e.g., “healthy”)."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2025-02-25",
+    "revision_newer": "2025-04-28"
+  },
+  {
+    "id": "ecfr:21:101.17:§ 101.17(h):2018-09-29",
+    "source": "ecfr",
+    "act_id": "21:101.17",
+    "act_title": "21 CFR § 101.17 Food labeling warning, notice, and safe handling statements.",
+    "article": "§ 101.17(h)",
+    "date": "2018-09-29",
+    "options": [
+      "(B) Summary decision. A request for a hearing may be denied, in whole or in part and at any time after a request for a hearing has been submitted, if the Office of Regulatory Affairs Program Director or another FDA official senior to an FDA District Director determines that no genuine and substantial issue of fact has been raised by the material submitted in connection with the hearing or from matters officially noticed. If the presiding FDA official determines that a hearing is not justified, written notice of the determination will be given to the parties explaining the reason for denial.",
+      "(B) Summary decision. A request for a hearing may be denied, in whole or in part and at any time after a request for a hearing has been submitted, if the Office of Regulatory Affairs Program Director or another FDA official senior to an FDA Division Director determines that no genuine and substantial issue of fact has been raised by the material submitted in connection with the hearing or from matters officially noticed. If the presiding FDA official determines that a hearing is not justified, written notice of the determination will be given to the parties explaining the reason for denial."
+    ],
+    "answer": "A",
+    "targets_past": true,
+    "revision_older": "2017-04-05",
+    "revision_newer": "2020-03-24"
+  },
+  {
+    "id": "ecfr:21:101.65:§ 101.65(a):2025-04-29",
+    "source": "ecfr",
+    "act_id": "21:101.65",
+    "act_title": "21 CFR § 101.65 Implied nutrient content claims and related label statements.",
+    "article": "§ 101.65(a)",
+    "date": "2025-04-29",
+    "options": [
+      "(2) The claim is made in accordance with the general requirements for nutrient content claims in § 101.13; and",
+      "(2) The claim is made in accordance with the general requirements for nutrient content claims in § 101.13, with the exception of § 101.13(h) when the nutrient content claim is made in accordance with paragraph (d) of this section; and"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2025-02-25",
+    "revision_newer": "2025-04-28"
+  },
+  {
+    "id": "ecfr:21:101.100:§ 101.100(b):2022-02-18",
+    "source": "ecfr",
+    "act_id": "21:101.100",
+    "act_title": "21 CFR § 101.100 Food; exemptions from labeling.",
+    "article": "§ 101.100(b)",
+    "date": "2022-02-18",
+    "options": [
+      "(b) Substances that are added to a food during processing, are converted into constituents normally present in the food, and do not significantly increase the amount of the constituents naturally found in the food.",
+      "(b) Substances that are added to a food during processing, are converted into constituents normally present in the food, and do not significantly increase the amount of the constitutents naturally found in the food."
+    ],
+    "answer": "A",
+    "targets_past": false,
+    "revision_older": "2022-01-18",
+    "revision_newer": "2022-02-17"
+  },
+  {
+    "id": "ecfr:21:101.8:§ 101.8(c):2019-11-28",
+    "source": "ecfr",
+    "act_id": "21:101.8",
+    "act_title": "21 CFR § 101.8 Vending machines.",
+    "article": "§ 101.8(c)",
+    "date": "2019-11-28",
+    "options": [
+      "(c) Requirements for calorie labeling for certain food sold from vending machines - (1) Applicability; covered vending machine food. For the purposes of this section, the term “covered vending machine food” means an article of food that is:",
+      "(c) Requirements for calorie labeling for certain food sold from vending machines—(1) Applicability; covered vending machine food. For the purposes of this section, the term “covered vending machine food” means an article of food that is:"
+    ],
+    "answer": "B",
+    "targets_past": false,
+    "revision_older": "2019-10-28",
+    "revision_newer": "2019-11-27"
+  }
+]
