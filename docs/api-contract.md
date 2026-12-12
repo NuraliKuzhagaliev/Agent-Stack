@@ -11,7 +11,7 @@ Dates are ISO `YYYY-MM-DD`. `source` is `"lexuz"` or `"ecfr"`. Every result incl
 // RevisionInfo
 { "date": "2021-04-21", "label": "ЗРУ-683" }
 // ProvisionOut
-{ "anchor": "edi4397205", "kind": "paragraph", "article": "Статья 3", "text": "..." }
+{ "anchor": "4397205", "kind": "paragraph", "article": "Статья 3", "text": "..." }
 ```
 
 ## GET /api/acts  (MCP: `search_acts(query?, source?)`)
@@ -25,6 +25,8 @@ Dates are ISO `YYYY-MM-DD`. `source` is `"lexuz"` or `"ecfr"`. Every result incl
 { "act": ActInfo,
   "requested_date": "2020-01-01", "revision_date": "2019-10-01",
   "article": "Статья 27¹" | null,
+  "article_status": "found" | "not_yet_in_act",   // not_yet_in_act: the article did not exist on that date
+  "article_first_revision": "2021-04-21" | null,  // first revision that contains it (when not_yet_in_act)
   "provisions": [ProvisionOut...],          // filtered to the article if given; capped (see truncated)
   "truncated": false,
   "snapshot_sha256": "hex", "source_url": "https://lex.uz/ru/docs/4396428?ONDATE=01.10.2019%2000",
