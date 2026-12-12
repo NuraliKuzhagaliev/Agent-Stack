@@ -18,3 +18,7 @@ SOURCES.md
 build/
 *.egg-info/
 bench/results/*.partial.jsonl
+# local working files, not part of the public repo
+.claude/
+CLAUDE.md
+PLAN.md
