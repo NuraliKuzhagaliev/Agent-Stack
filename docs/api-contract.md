@@ -223,8 +223,8 @@ Limits (response size and CPU are bounded for any 12 000-character input):
   receipt: null, duplicate_of: 3}`.
 - At most 12 distinct items are checked per request, **quotes first** (in document order), then references; the rest
   are `not_checked`. At most 3 acts (the audited one plus two sections the answer names).
-- Matching and diffing share one CPU-gate slot and about 2 s (`AUDIT_TIME_BUDGET_S`); items not reached by then are
-  `not_checked` ("the audit's time limit (2 s) was reached"). Fuzzy matching keeps its own 1 s budget inside it.
+- Matching and diffing share one CPU-gate slot and about 6 s (`AUDIT_TIME_BUDGET_S`); items not reached by then are
+  `not_checked` ("the audit's time limit (6 s) was reached"). Fuzzy matching keeps its own 1 s budget inside it.
 - The whole audit shares one fetch budget (4 uncached past revisions, as verify); each revision is loaded, grouped and
   normalised once per request and shared by all quotes. Extraction runs off the event loop.
 An unknown or refused `act` fails the whole request with the usual error.
