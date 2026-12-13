@@ -962,7 +962,9 @@ class Tahrir:
     @staticmethod
     def _answer(answer: object) -> str:
         """The answer as given (not stripped: finding spans are offsets into this exact string)."""
-        if not isinstance(answer, str) or not answer.strip() or len(answer) > MAX_ANSWER_CHARS:
+        if isinstance(answer, str) and answer and not answer.strip():
+            raise TahrirError("bad_request", "answer is empty (only whitespace): pass the AI-written answer to audit.")
+        if not isinstance(answer, str) or not answer or len(answer) > MAX_ANSWER_CHARS:
             raise TahrirError(
                 "bad_request",
                 f"answer must be 1-{MAX_ANSWER_CHARS} characters: the AI-written answer to audit, as plain text.",
@@ -1000,10 +1002,10 @@ class Tahrir:
         count = len(self.allowed_acts.get(source, ()))
         raise TahrirError(
             "not_found",
-            f"Act {act_id!r} is not served by this hosted demo, which is limited to its curated catalog "
-            f"({count} {source} act(s); call search_acts to list them). To query any lex.uz or eCFR act, self-host "
-            "Tahrir from its repository (pip install . && tahrir-mcp); catalog-only mode is off unless "
-            "TAHRIR_CATALOG_ONLY=1.",
+            f"Act {act_id!r} is not served by this server, which runs in catalog-only mode (TAHRIR_CATALOG_ONLY=1) "
+            f"limited to its curated catalog ({count} {source} act(s); call search_acts to list them). To query any "
+            "lex.uz or eCFR act, self-host Tahrir from https://github.com/NuraliKuzhagaliev/Agent-Stack "
+            "(pip install . && tahrir-mcp); catalog-only mode is off by default.",
         )
 
     def _remember_not_found(self, source: str, act_id: str, message: str) -> None:

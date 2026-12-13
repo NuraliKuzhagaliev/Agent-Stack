@@ -22,7 +22,7 @@ const EXAMPLES = {
   en: {
     act: "ecfr:12:1026.52",
     date: "2021-06-01",
-    answer: "Under 12 CFR 1026.52(b), the safe harbor late fee is “$29 for the first violation” and Regulation Z § 1026.52(b)(1)(ii)(A) sets it.",
+    answer: "Under 12 CFR 1026.52(b)(1)(ii)(A), the safe harbor late fee is $29, and a repeat violation may cost “$40 if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type”. Section 1026.52(b) sets these limits.",
   },
 };
 
@@ -135,8 +135,15 @@ function evidenceRows(f, asOf) {
   if (e.matched_article) rows.push(["Matched article", e.matched_article]);
   if (f.kind === "quote" && (e.matching_revisions?.length ?? 0) > 1) rows.push(["Found in", dateList(e.matching_revisions)]);
   if (f.kind === "quote" && !e.matching_revisions?.length && e.checked_revisions?.length) rows.push(["Checked", dateList(e.checked_revisions)]);
-  if (e.first_revision) rows.push(["First appears", `revision of ${formatDate(e.first_revision)}`]);
+  if (e.first_revision) {
+    rows.push(e.first_revision_exact === false
+      ? ["First seen in", `revision of ${formatDate(e.first_revision)} (earlier revisions not all checked)`]
+      : ["First appears", `revision of ${formatDate(e.first_revision)}`]);
+  }
   if (e.amended_on) rows.push(["Amended on", formatDate(e.amended_on)]);
+  else if (Array.isArray(e.amended_between) && e.amended_between.every(isIsoDate)) {
+    rows.push(["Amended", `between ${formatDate(e.amended_between[0])} and ${formatDate(e.amended_between[1])}`]);
+  }
   if (!rows.length) return null;
   return h("dl", { class: "ev-list" }, rows.map(([t, d]) => h("div", { class: "ev-row" }, h("dt", {}, t), h("dd", {}, d))));
 }
@@ -538,7 +545,7 @@ function summaryBar(r, notice) {
     h(
       "div",
       { class: "audit-verdict" },
-      h("p", { class: "result-kicker" }, `verdict: ${r.verdict}`),
+      h("p", { class: "result-kicker" }, `verdict: ${String(r.verdict ?? "").replaceAll("_", " ")}`),
       h("h3", { class: "audit-verdict-title", id: "audit-verdict-title" }, v.title),
       h("p", { class: "audit-verdict-sub" }, v.sub),
       h(

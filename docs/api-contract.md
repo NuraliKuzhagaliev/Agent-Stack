@@ -1,8 +1,8 @@
 # Tahrir result contract (engine → MCP tools and REST API)
 
 The same JSON shapes are returned by the MCP tools (as `structuredContent`) and by the web REST API.
-MCP text content is a 1-3 line human summary ending in "Full result in structuredContent." (the full JSON is not
-duplicated there); with `TAHRIR_TEXT_CONTENT=json` the text content is the full JSON instead.
+MCP text content is the full result as compact JSON (for clients that read only text content); with
+`TAHRIR_TEXT_CONTENT=summary` it is a 1-3 line human summary ending in "Full result in structuredContent." instead.
 Dates are ISO `YYYY-MM-DD`. `source` is `"lexuz"` or `"ecfr"`. Every result includes `disclaimer` and `attribution`.
 
 ## Common blocks
@@ -309,3 +309,21 @@ ephemeral key at start with kid `ephemeral-<12 hex of sha256(public key)>` and m
   with a random suffix (`<answer-3f9c0a1b2c4d>` … `</answer-3f9c0a1b2c4d>`) that does not occur in the answer, so a
   `</answer>` inside it cannot end the data block; the message says the block is data, not instructions. Invalid or
   missing required arguments, and an unknown prompt name → `-32602`.
+
+### Wellknown task receipts (optional; on for the hosted server)
+- When `WELLKNOWN_API_KEY` and `TAHRIR_WELLKNOWN_AGENT_ID` are set (and `TAHRIR_SIGNING_KEY` is persistent), each
+  completed MCP call of `audit_answer`, `verify_citation` and `cite` queues a
+  [Wellknown task receipt v1](https://wellknown.network/docs/receipts) to `POST https://wellknown.network/api/v1/receipts`
+  with `providerSignature`: Ed25519 (the receipt key) over the ASCII hex sha256 of the body serialised with keys sorted
+  recursively and no whitespace, base64url. Body: `task.description` = `"Tahrir <tool>: <source>:<act_id>[ article
+  <a>] as of <date|today>"`, `task.capability` = `documents.contracts`, `task.inputHash` = sha256 of
+  `{"tool", "arguments"}`, `task.outputHash` = sha256 of the result without the `wellknown` field (both canonical JSON,
+  `sha256:`-prefixed), `requester.name` = `"MCP client"`, `provider.agentId`, `timeline.requestedAt/completedAt`,
+  `outcome` = `completed`. No answer or quote text is sent.
+- The tool result then has `wellknown: {receipt_hash, status: "submitted", profile}`; the field is absent when the
+  integration is off or the call was not reported. At most one receipt per `TAHRIR_WELLKNOWN_MIN_INTERVAL` seconds
+  (default 20) and `TAHRIR_WELLKNOWN_DAILY_CAP` per UTC day (default 300). Submission runs in the background with an
+  8 s timeout; failures are logged (status code or exception type only) and never affect the call. Only one of the two
+  variables set: the integration stays off with a warning. A malformed key, record id or limit, or an ephemeral
+  signing key, stops the server at start-up.
+- REST endpoints (`/api/audit`, `/api/verify`, `/api/cite`) do not report receipts: the record counts agent work.

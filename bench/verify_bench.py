@@ -42,8 +42,14 @@ async def main() -> None:
                 status = res["status"]
             except TahrirError as exc:
                 status = f"error:{exc.code}"
-            rows.append({"id": q["id"], "truth_current": truth_current, "status": status,
-                         "seconds": round(time.perf_counter() - t0, 3)})
+            rows.append(
+                {
+                    "id": q["id"],
+                    "truth_current": truth_current,
+                    "status": status,
+                    "seconds": round(time.perf_counter() - t0, 3),
+                }
+            )
 
     stale = [r for r in rows if not r["truth_current"]]
     fresh = [r for r in rows if r["truth_current"]]
@@ -62,8 +68,9 @@ async def main() -> None:
     }
     out = Path("bench/results")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "verify_bench.json").write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False,
-                                                      indent=1), encoding="utf-8")
+    (out / "verify_bench.json").write_text(
+        json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
     print(json.dumps(summary, indent=2))
 
 

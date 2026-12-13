@@ -4,7 +4,7 @@ Two kinds of claims are extracted:
 
 - quotes: text inside «…», “…”, „…“, "…" or ‘…’ with at least MIN_QUOTE_WORDS words and MIN_QUOTE_CHARS characters;
 - references: article references in Russian (ст. 27¹, статья 27-1, статьи 3), Uzbek (27-modda, 27¹-modda) and
-  English (Article 5, § 1026.52(b), 12 CFR 1026.52, 12 C.F.R. § 1026.52(b)(1)).
+  English (Article 5, § 1026.52(b), Section 1026.52(b), 12 CFR 1026.52, 12 C.F.R. § 1026.52(b)(1)).
 
 A quote is linked to the nearest reference before it in the same sentence; only when none precedes it, to the first
 reference after it in the same clause (no ";" or ", а" / ", и" / ", but" ... in between). Every reference is also
@@ -40,7 +40,8 @@ _SUBPATH = r"(?:\([0-9A-Za-z]{1,6}\))*"
 _CFR_RE = re.compile(
     rf"\b(?P<title>\d{{1,2}})\s*C\.?\s?F\.?\s?R\.?\s*(?:§§?\s*)?(?P<sec>{_SECTION})(?P<sub>{_SUBPATH})"
 )
-_PARA_RE = re.compile(rf"§§?\s*(?P<sec>{_SECTION})(?P<sub>{_SUBPATH})")
+# "§ 1026.52(b)" and "Section 1026.52(b)" / "Sec. 1026.52": the section id needs a dot, so "Section 5" is not one.
+_PARA_RE = re.compile(rf"(?:§§?|\b(?:[Ss]ections?|[Ss]ecs?\.)(?=\s))\s*(?P<sec>{_SECTION})(?P<sub>{_SUBPATH})")
 _LIST_TAIL = rf"(?P<tail>(?:\s*(?:,|\bи\b|\bили\b|\band\b|\bor\b|\bva\b)\s*(?:ст\.\s*)?{_NUM}(?!\s*(?:год|г\.|year)))*)"
 # Optional parts are written as (?:X\s*)? after a \s*, never as \s*X?\s*: two adjacent \s* around an optional token
 # backtrack quadratically over a long run of whitespace.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import ipaddress
 import json
 import os
@@ -14,7 +15,7 @@ from collections import deque
 from collections.abc import Callable
 from itertools import islice
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError, ToolError
@@ -31,7 +32,7 @@ from starlette.routing import Mount
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from tahrir import __version__, receipts
+from tahrir import __version__, receipts, wellknown
 from tahrir.engine import MAX_ANSWER_CHARS, Tahrir, TahrirError
 from tahrir.sources.catalog import CATALOG
 from tahrir.sources.ecfr import ECFR_FEATURED, ECFRSource
@@ -118,6 +119,51 @@ def engine() -> Tahrir:
             allowed_acts=catalog_allowlist() if catalog_only else None,
         )
     return _engine
+
+
+# Tool parameter types: the descriptions are what an agent sees in tools/list.
+Source = Annotated[
+    Literal["lexuz", "ecfr"],
+    Field(description='"lexuz" (Uzbekistan, lex.uz) or "ecfr" (US Code of Federal Regulations).'),
+]
+ActId = Annotated[
+    str,
+    Field(
+        description='Act id from search_acts: a lex.uz document number such as "4396428", or "<title>:<section>" '
+        'for eCFR such as "12:1026.52".'
+    ),
+]
+Article = Annotated[
+    str | None,
+    Field(description='Optional article or section, e.g. "Статья 27¹", "27-1", "27-modda" or "1026.52".'),
+]
+
+
+_reporter: wellknown.Reporter | None = None
+_reporter_loaded = False
+
+
+def wellknown_reporter() -> wellknown.Reporter | None:
+    """Wellknown task-receipt reporter from the environment (None when the integration is off)."""
+    global _reporter, _reporter_loaded
+    if not _reporter_loaded:
+        _reporter = wellknown.load_reporter(engine().signer)
+        _reporter_loaded = True
+    return _reporter
+
+
+def _reported(tool: str, args: dict[str, Any], data: dict[str, Any], started: float) -> dict[str, Any]:
+    """Queue a Wellknown task receipt for a completed call and add its hash and salt to the result when one was
+    queued. outputHash commits to the result as returned by the engine, i.e. without this `wellknown` field."""
+    reporter = wellknown_reporter()
+    if reporter is None:
+        return data
+    try:
+        queued = reporter.report(tool, args, data, started, time.time())
+    except Exception as exc:  # noqa: BLE001 - a Wellknown receipt must never fail the tool call
+        print(f"wellknown: receipt skipped ({type(exc).__name__})", file=sys.stderr)
+        return data
+    return {**data, "wellknown": queued} if queued else data
 
 
 def _tool_error(exc: TahrirError) -> ToolError:
@@ -239,7 +285,12 @@ def _result(tool: str, data: dict[str, Any]) -> CallToolResult:
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def search_acts(query: str = "", source: str | None = None) -> ToolResult:
+async def search_acts(
+    query: Annotated[
+        str, Field(description="Words from the act title (Russian, Uzbek or English); empty lists the catalog.")
+    ] = "",
+    source: Annotated[Literal["lexuz", "ecfr"] | None, Field(description='Optional filter: "lexuz" or "ecfr".')] = None,
+) -> ToolResult:
     """Find legal acts Tahrir can serve. Returns act ids to pass to the other tools.
 
     query: words from the act title (Russian, Uzbek or English); empty lists the curated catalog.
@@ -253,7 +304,12 @@ async def search_acts(query: str = "", source: str | None = None) -> ToolResult:
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def law_as_of(source: str, act_id: str, date: str, article: str | None = None) -> ToolResult:
+async def law_as_of(
+    source: Source,
+    act_id: ActId,
+    date: Annotated[str, Field(description="The date the question is about, YYYY-MM-DD.")],
+    article: Article = None,
+) -> ToolResult:
     """Text of an act exactly as it stood on `date` (YYYY-MM-DD), optionally one article (e.g. "Статья 27¹", "27-1").
 
     Returns the revision actually served, later revisions (the text changed after that date), pending revisions,
@@ -267,7 +323,13 @@ async def law_as_of(source: str, act_id: str, date: str, article: str | None = N
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def law_diff(source: str, act_id: str, date_from: str, date_to: str, article: str | None = None) -> ToolResult:
+async def law_diff(
+    source: Source,
+    act_id: ActId,
+    date_from: Annotated[str, Field(description="Earlier date, YYYY-MM-DD.")],
+    date_to: Annotated[str, Field(description="Later date, YYYY-MM-DD.")],
+    article: Article = None,
+) -> ToolResult:
     """What changed in an act between two dates: articles added, removed or changed, with word-level segments.
 
     Large diffs are capped: `truncated` is true and `omitted_articles` lists the changed articles left out; call
@@ -280,7 +342,11 @@ async def law_diff(source: str, act_id: str, date_from: str, date_to: str, artic
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def changes_since(source: str, act_id: str, date: str) -> ToolResult:
+async def changes_since(
+    source: Source,
+    act_id: ActId,
+    date: Annotated[str, Field(description="List revisions published after this date, YYYY-MM-DD.")],
+) -> ToolResult:
     """Revisions of an act published after `date`, each with the list of articles it changed."""
     try:
         return _result("changes_since", await engine().changes_since(source, act_id, date))
@@ -289,16 +355,32 @@ async def changes_since(source: str, act_id: str, date: str) -> ToolResult:
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def cite(source: str, act_id: str, article: str, date: str) -> ToolResult:
-    """Verbatim quote of one article as of `date`, with citation string, source URL and sha256 hashes."""
+async def cite(
+    source: Source,
+    act_id: ActId,
+    article: Annotated[str, Field(description='Article or section to quote, e.g. "Статья 3", "27-1" or "1026.52".')],
+    date: Annotated[str, Field(description="Quote the text in force on this date, YYYY-MM-DD.")],
+) -> ToolResult:
+    """Verbatim quote of one article as of `date`, with citation string, source URL and sha256 hashes, plus an
+    Ed25519-signed receipt (check it with verify_receipt)."""
+    started = time.time()
     try:
-        return _result("cite", await engine().cite(source, act_id, article, date))
+        data = await engine().cite(source, act_id, article, date)
+        args = {"source": source, "act_id": act_id, "article": article, "date": date}
+        return _result("cite", _reported("cite", args, data, started))
     except TahrirError as exc:
         raise _tool_error(exc) from exc
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def verify_citation(source: str, act_id: str, quote: str, claimed_date: str | None = None) -> ToolResult:
+async def verify_citation(
+    source: Source,
+    act_id: ActId,
+    quote: Annotated[str, Field(description="The quoted legal text to check, verbatim (up to 4000 characters).")],
+    claimed_date: Annotated[
+        str | None, Field(description="Optional date the quote is claimed to apply to, YYYY-MM-DD.")
+    ] = None,
+) -> ToolResult:
     """Check a legal quote (e.g. from an AI answer) against the act's revisions.
 
     status: "current" (found in the current text; if claimed_date is given and the revision in force then differs,
@@ -306,29 +388,41 @@ async def verify_citation(source: str, act_id: str, quote: str, claimed_date: st
     past revision when no date is given, but changed since), "wrong_date" (claimed_date given: the quote is found in
     other past revisions but not in the one in force on claimed_date, nor in the current text), "repealed" (its
     article no longer exists), "never_matched" (not found in any revision checked). `checked_revisions` lists the
-    revisions actually compared; `matching_revisions` is a subset of it.
+    revisions actually compared; `matching_revisions` is a subset of it. The result carries an Ed25519-signed
+    receipt (check it with verify_receipt).
     """
+    started = time.time()
     try:
-        return _result("verify_citation", await engine().verify(source, act_id, quote, claimed_date))
+        data = await engine().verify(source, act_id, quote, claimed_date)
+        args = {"source": source, "act_id": act_id, "quote": quote, "claimed_date": claimed_date}
+        return _result("verify_citation", _reported("verify_citation", args, data, started))
     except TahrirError as exc:
         raise _tool_error(exc) from exc
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
-async def audit_answer(answer: str, source: str, act_id: str, as_of: str | None = None) -> ToolResult:
+async def audit_answer(
+    answer: Annotated[str, Field(description="The AI-written answer to check, plain text, 1-12000 characters.")],
+    source: Source,
+    act_id: ActId,
+    as_of: Annotated[str | None, Field(description="The date the answer is about, YYYY-MM-DD; default today.")] = None,
+) -> ToolResult:
     """Fact-check a whole AI answer about one act: every quote and article reference, as of `as_of` (YYYY-MM-DD,
     the date the answer is about; default today).
 
-    Deterministic (no LLM). Quotes (text in «», “”, „“, "" or ‘’ with at least 4 words) get the verify_citation
-    statuses; article references (ст. 27¹, 27-modda, Article 5, § 1026.52(b), 12 CFR 1026.52) get "in_force",
-    "amended_since", "not_yet_in_act" or "not_in_act". Each finding has a character span in `answer`, a severity
-    (ok / warning / error / info) and a one-sentence message; quotes carry a signed receipt. At most 12 distinct
-    items are checked per call (quotes first), within about 2 s of matching; the rest are "not_checked". At most 100
-    findings are returned (summary.omitted counts the rest); a repeated claim is a short finding with duplicate_of.
-    answer: 1-12000 characters.
+    Deterministic (no LLM). Quotes (text in «», “”, „“, "" or ‘’ with at least 4 words and 20 characters) get the
+    verify_citation statuses; article references (ст. 27¹, 27-modda, Article 5, § 1026.52(b), 12 CFR 1026.52) get
+    "in_force", "amended_since", "not_yet_in_act" or "not_in_act". Each finding has a character span in `answer`, a
+    severity (ok / warning / error / info) and a one-sentence message; quotes carry a signed receipt. At most 12
+    distinct items are checked per call (quotes first), within about 2 s of matching; the rest are "not_checked". At
+    most 100 findings are returned (summary.omitted counts the rest); a repeated claim is a short finding with
+    duplicate_of. answer: 1-12000 characters.
     """
+    started = time.time()
     try:
-        return _result("audit_answer", await engine().audit(source, act_id, answer, as_of))
+        data = await engine().audit(source, act_id, answer, as_of)
+        args = {"source": source, "act_id": act_id, "answer": answer, "as_of": as_of}
+        return _result("audit_answer", _reported("audit_answer", args, data, started))
     except TahrirError as exc:
         raise _tool_error(exc) from exc
 
@@ -346,7 +440,12 @@ def _verify_receipt(receipt: object) -> dict[str, Any]:
 
 
 @mcp.tool(annotations=LOCAL_READ_ONLY, structured_output=True)
-async def verify_receipt(receipt: dict[str, Any]) -> ToolResult:
+async def verify_receipt(
+    receipt: Annotated[
+        dict[str, Any],
+        Field(description='The whole "receipt" object from cite, verify_citation or audit_answer.'),
+    ],
+) -> ToolResult:
     """Check a receipt returned by cite, verify_citation or audit_answer against this server's public key.
 
     receipt: the whole "receipt" object ({v, alg, kid, ephemeral, payload, signature}). Returns valid, kid, reason
@@ -657,8 +756,45 @@ async def well_known_keys(request: Request) -> Response:
     )
 
 
+WARM_MAX_REVISIONS = 40  # per act; the demo acts have far fewer
+_warm_task: asyncio.Task[None] | None = None
+
+
+def warm_acts(raw: str | None = None) -> list[tuple[str, str]]:
+    """TAHRIR_WARM_ACTS: comma-separated "source:act_id" (the act id may itself contain ':', e.g. ecfr:12:1026.52)."""
+    raw = os.environ.get("TAHRIR_WARM_ACTS", "") if raw is None else raw
+    acts = []
+    for item in (i.strip() for i in raw.split(",")):
+        source, sep, act_id = item.partition(":")
+        if sep and source and act_id:
+            acts.append((source.strip(), act_id.strip()))
+    return acts
+
+
+async def warm_cache(acts: list[tuple[str, str]]) -> None:
+    """Fetch every revision of the given acts into the snapshot cache, so the first audit after a (re)start checks
+    all revisions instead of the few a single request may fetch. Failures stop that act only and are logged."""
+    for source, act_id in acts:
+        try:
+            revisions = (await engine().revisions(source, act_id))["revisions"]
+            for rev in revisions[-WARM_MAX_REVISIONS:]:
+                await engine().as_of(source, act_id, rev["date"])
+            print(f"tahrir warm-up: {source}:{act_id} cached ({len(revisions)} revisions)", file=sys.stderr)
+        except Exception as exc:  # noqa: BLE001 - warm-up is best effort; never crash the server
+            print(f"tahrir warm-up: {source}:{act_id} stopped ({type(exc).__name__})", file=sys.stderr)
+
+
+def start_warm_up() -> None:
+    """Start the cache warm-up once, in the server's event loop (first /healthz: Render's health check after start)."""
+    global _warm_task
+    acts = warm_acts()
+    if _warm_task is None and acts:
+        _warm_task = asyncio.get_running_loop().create_task(warm_cache(acts))
+
+
 @mcp.custom_route("/healthz", methods=["GET"])
 async def healthz(request: Request) -> Response:
+    start_warm_up()
     return JSONResponse({"ok": True, "version": __version__})
 
 
@@ -870,6 +1006,9 @@ def main() -> None:
     print(f"tahrir receipts: kid={signer.kid} public_key={signer.public_key_b64} {kind}".rstrip(), file=sys.stderr)
     if retired:
         print(f"tahrir receipts: retired keys still verified: {', '.join(k.kid for k in retired)}", file=sys.stderr)
+    reporter = wellknown_reporter()  # a bad Wellknown setting only turns the integration off, with a warning
+    if reporter is not None:
+        print(f"tahrir wellknown: task receipts on for {reporter.agent_id} ({reporter.profile_url})", file=sys.stderr)
     if args.http:
         import uvicorn
 

@@ -947,7 +947,7 @@ function renderVerifyResult(r, act) {
         "div",
         { class: `result-status tone-${ui.tone}` },
         h("div", { class: "status-icon" }, icon(ui.icon)),
-        h("div", {}, h("p", { class: "result-kicker" }, `status: ${r.status}`), h("h3", { class: "result-title", id: "verify-result-title" }, ui.title), h("p", { class: "result-sub" }, ui.sub)),
+        h("div", {}, h("p", { class: "result-kicker" }, `status: ${String(r.status ?? "").replaceAll("_", " ")}`), h("h3", { class: "result-title", id: "verify-result-title" }, ui.title), h("p", { class: "result-sub" }, ui.sub)),
       ),
       h(
         "div",

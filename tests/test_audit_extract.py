@@ -445,3 +445,10 @@ def test_title_with_number_or_date_but_not_quoted_law_text() -> None:
         "Кодекс устанавливает «срок хранения не более года»."
     )
     assert _quote_texts(quoted) == ["оператор обязан уведомить субъекта данных", "срок хранения не более года"]
+
+
+def test_section_word_references_to_ecfr_sections() -> None:
+    text = "Section 1026.52(b) sets it; Sec. 1026.52(a) too; Sections 1026.99 apply. Section 5 of the Act is not one."
+    refs = extract_references(text)
+    assert [r.text for r in refs] == ["Section 1026.52(b)", "Sec. 1026.52(a)", "Sections 1026.99"]
+    assert all(r.scheme == "section" for r in refs)

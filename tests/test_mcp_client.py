@@ -142,7 +142,12 @@ async def test_audit_answer_tool(engine: Tahrir) -> None:
 async def test_audit_answer_errors_are_is_error(engine: Tahrir) -> None:
     async with Client(server.mcp) as client:
         result = await client.call_tool("audit_answer", {"answer": " ", "source": "lexuz", "act_id": LEXUZ_ACT_ID})
-    assert result.is_error and "bad_request: answer must be 1-12000 characters" in result.content[0].text
+    assert result.is_error and "bad_request: answer is empty" in result.content[0].text
+    async with Client(server.mcp) as client:
+        long = await client.call_tool(
+            "audit_answer", {"answer": "x" * 12001, "source": "lexuz", "act_id": LEXUZ_ACT_ID}
+        )
+    assert long.is_error and "bad_request: answer must be 1-12000 characters" in long.content[0].text
 
 
 async def test_verify_receipt_roundtrip_on_a_cite_receipt(engine: Tahrir) -> None:

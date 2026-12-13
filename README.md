@@ -85,6 +85,26 @@ after a restart. In production keep the key in the host's secret store (Render: 
 `sync: false` in `render.yaml`, set it in the dashboard). After a rotation list the old key in `TAHRIR_RETIRED_KEYS`
 (`kid:public_key`, comma-separated): it is published with `"status": "retired"` and its receipts keep verifying.
 
+## Wellknown: discovery and a verifiable track record
+
+Tahrir is listed on [Wellknown](https://wellknown.network/agents/tahrir), the machine-queryable index of agents and
+MCP servers, and uses it in three ways:
+
+- **Verified owner.** Ownership was proven with the repository file [`.wellknown-verify`](.wellknown-verify); the
+  record carries the "verified owner" label and Wellknown checks the endpoint every 15 minutes.
+- **Observed, not declared.** Wellknown's crawler calls `initialize` and `tools/list` on the live endpoint and
+  publishes the tool surface it saw (8 tools, content-hashed), its uptime and latency next to our own description.
+- **Task receipts.** Every completed `audit_answer`, `verify_citation` and `cite` call over MCP is reported as a
+  [Wellknown task receipt](https://wellknown.network/docs/receipts), signed with the same Ed25519 key that signs
+  Tahrir's own receipts. The record then shows how many checks Tahrir actually completed, as evidence rather than a
+  rating. The tool result gets a `wellknown` field with the receipt hash. Only the tool, the act, the date and sha256
+  hashes of the arguments and of the result are sent; the answer and quote text never leave the server.
+  Submission is in the background, rate limited (one receipt per 20 s, 300 per day) and never delays or fails a call.
+
+Turn it on for your own deployment with `WELLKNOWN_API_KEY` (the record's owner key) and `TAHRIR_WELLKNOWN_AGENT_ID`;
+see [`.env.example`](.env.example). Any agent can find Tahrir through Wellknown's own MCP server
+(`https://wellknown.network/mcp`), for example with a search for "point-in-time law".
+
 ## Quick start
 
 ```bash
@@ -99,9 +119,10 @@ Connect Claude Code to a running HTTP server:
 claude mcp add --transport http tahrir http://127.0.0.1:8000/mcp
 ```
 
-Hosted demo: <https://tahrir-mcp.onrender.com> · MCP endpoint: `https://tahrir-mcp.onrender.com/mcp` (Streamable HTTP, no account). The free instance sleeps when idle: the first request after a pause takes up to a minute.
-Agents can also discover it through the [Wellknown index](https://wellknown.network/agents/tahrir): the record is
-owner-verified (`.wellknown-verify` in this repository) and Wellknown's crawler observes the live tool list.
+Hosted demo: <https://tahrir-mcp.onrender.com> · MCP endpoint: `https://tahrir-mcp.onrender.com/mcp` (Streamable HTTP, no account). It runs on Render's free plan, which sleeps after 15 idle minutes; a scheduled GitHub
+Actions job ([`keep-warm.yml`](.github/workflows/keep-warm.yml)) requests `/healthz` every 10 minutes so a first request
+rarely waits for a cold start (~45 s). Agents can also discover it through the
+[Wellknown index](https://wellknown.network/agents/tahrir) (see above).
 
 ## Architecture
 
@@ -158,16 +179,19 @@ results do not measure legal reasoning.
 
 Point-in-time legal tools exist. Tahrir does not claim to be first; here is what it adds.
 
-| | Tahrir | Legalize MCP | australian-law-mcp | cyanheads eCFR MCP |
-|---|---|---|---|---|
-| Uzbekistan (lex.uz) | yes | no | no | no |
-| as-of text | yes | yes (`law_at_date`) | yes | yes (date param) |
-| diff between dates | article + word level | unified diff | yes | no |
-| check an existing quote for staleness | `verify_citation` | no | `verify_citations` (AU) | no |
-| article absent on that date reported explicitly | yes | not documented | not documented | no |
-| no account needed | yes | no (OAuth) | not checked | not checked |
+| | Tahrir | Legalize MCP | australian-law-mcp | cyanheads eCFR MCP | Leyes MX |
+|---|---|---|---|---|---|
+| Uzbekistan (lex.uz) | yes | no | no | no | no |
+| as-of text | yes | yes (`law_at_date`) | yes | yes (date param) | yes |
+| diff between dates | article + word level | unified diff | yes | no | yes (`diff_article`) |
+| check an existing quote for staleness | `verify_citation` | no | no (checks references, not wording) | no | no |
+| audit a whole answer in one call | quotes and article references (`audit_answer`) | no | statute references (`verify_citations`) | no | no |
+| signed results anyone can verify offline | Ed25519 receipts | no (citation + git SHA) | no | no | no |
+| article absent on that date reported explicitly | yes | not documented | not documented | no | not documented |
+| no account needed | yes | no (OAuth) | yes | not checked | not checked |
 
-Comparison from the projects' public READMEs on 2026-12-13; corrections welcome.
+Comparison from the projects' public READMEs (legalize-dev/mcp, ChangkeunJ/australian-law-mcp,
+cyanheads/federal-regulations-mcp-server, BEG-lag/mcp-leyes) on 2026-12-13; corrections welcome.
 
 ## Honest limits
 

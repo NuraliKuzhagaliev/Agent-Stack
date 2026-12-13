@@ -304,7 +304,8 @@ async def test_answer_validation(make_engine: EngineFactory, answer: object) -> 
     engine, lexuz, _ = make_engine()
     with pytest.raises(TahrirError) as err:
         await engine.audit("lexuz", LEXUZ_ACT_ID, answer)  # type: ignore[arg-type]
-    assert err.value.code == "bad_request" and "1-12000 characters" in err.value.message
+    expected = "answer is empty" if isinstance(answer, str) and answer and not answer.strip() else "1-12000 characters"
+    assert err.value.code == "bad_request" and expected in err.value.message
     assert sum(lexuz.calls.values()) == 0
 
 

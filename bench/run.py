@@ -44,24 +44,44 @@ def _prompt(q: dict[str, Any]) -> str:
 
 
 def _schema(props: dict[str, str], required: list[str]) -> dict[str, Any]:
-    return {"type": "object", "properties": {k: {"type": "string", "description": v} for k, v in props.items()},
-            "required": required}
+    return {
+        "type": "object",
+        "properties": {k: {"type": "string", "description": v} for k, v in props.items()},
+        "required": required,
+    }
 
 
 TAHRIR_TOOLS = [
-    {"name": "law_as_of", "description": "Text of an act as it stood on a date (YYYY-MM-DD), optionally one article.",
-     "input_schema": _schema({"source": "lexuz or ecfr", "act_id": "act id", "date": "YYYY-MM-DD",
-                              "article": "article label"}, ["source", "act_id", "date"])},
-    {"name": "law_diff", "description": "Changes in an act between two dates.",
-     "input_schema": _schema({"source": "", "act_id": "", "date_from": "", "date_to": "", "article": ""},
-                             ["source", "act_id", "date_from", "date_to"])},
-    {"name": "changes_since", "description": "Revisions published after a date and the articles they changed.",
-     "input_schema": _schema({"source": "", "act_id": "", "date": ""}, ["source", "act_id", "date"])},
+    {
+        "name": "law_as_of",
+        "description": "Text of an act as it stood on a date (YYYY-MM-DD), optionally one article.",
+        "input_schema": _schema(
+            {"source": "lexuz or ecfr", "act_id": "act id", "date": "YYYY-MM-DD", "article": "article label"},
+            ["source", "act_id", "date"],
+        ),
+    },
+    {
+        "name": "law_diff",
+        "description": "Changes in an act between two dates.",
+        "input_schema": _schema(
+            {"source": "", "act_id": "", "date_from": "", "date_to": "", "article": ""},
+            ["source", "act_id", "date_from", "date_to"],
+        ),
+    },
+    {
+        "name": "changes_since",
+        "description": "Revisions published after a date and the articles they changed.",
+        "input_schema": _schema({"source": "", "act_id": "", "date": ""}, ["source", "act_id", "date"]),
+    },
 ]
 CURRENT_TOOLS = [
-    {"name": "get_law_text", "description": "Current text of an act, optionally one article.",
-     "input_schema": _schema({"source": "lexuz or ecfr", "act_id": "act id", "article": "article label"},
-                             ["source", "act_id"])},
+    {
+        "name": "get_law_text",
+        "description": "Current text of an act, optionally one article.",
+        "input_schema": _schema(
+            {"source": "lexuz or ecfr", "act_id": "act id", "article": "article label"}, ["source", "act_id"]
+        ),
+    },
 ]
 
 
@@ -74,8 +94,9 @@ async def _call_tool(eng: Tahrir, name: str, args: dict[str, Any]) -> str:
         if name == "law_as_of":
             return _compact(await eng.as_of(args["source"], args["act_id"], args["date"], args.get("article")))
         if name == "law_diff":
-            return _compact(await eng.diff(args["source"], args["act_id"], args["date_from"], args["date_to"],
-                                           args.get("article")))
+            return _compact(
+                await eng.diff(args["source"], args["act_id"], args["date_from"], args["date_to"], args.get("article"))
+            )
         if name == "changes_since":
             return _compact(await eng.changes_since(args["source"], args["act_id"], args["date"]))
         if name == "get_law_text":
@@ -105,9 +126,19 @@ async def ask_safe(client: AsyncAnthropic, eng: Tahrir, model: str, cond: str, q
             return await ask(client, eng, model, cond, q)
         except Exception as exc:  # API overload, rate limit, network
             last = f"{type(exc).__name__}: {str(exc)[:200]}"
-            await asyncio.sleep(2 ** attempt * 3)
-    return {"id": q["id"], "model": model, "condition": cond, "picked": None, "correct": False,
-            "targets_past": q["targets_past"], "steps": 0, "input_tokens": 0, "output_tokens": 0, "error": last}
+            await asyncio.sleep(2**attempt * 3)
+    return {
+        "id": q["id"],
+        "model": model,
+        "condition": cond,
+        "picked": None,
+        "correct": False,
+        "targets_past": q["targets_past"],
+        "steps": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": last,
+    }
 
 
 async def ask(client: AsyncAnthropic, eng: Tahrir, model: str, cond: str, q: dict[str, Any]) -> dict[str, Any]:
@@ -127,13 +158,24 @@ async def ask(client: AsyncAnthropic, eng: Tahrir, model: str, cond: str, q: dic
         if not calls:
             break
         messages.append({"role": "assistant", "content": resp.content})
-        results = [{"type": "tool_result", "tool_use_id": c.id, "content": await _call_tool(eng, c.name, c.input)}
-                   for c in calls]
+        results = [
+            {"type": "tool_result", "tool_use_id": c.id, "content": await _call_tool(eng, c.name, c.input)}
+            for c in calls
+        ]
         messages.append({"role": "user", "content": results})
     m = re.search(r"ANSWER:\s*([AB])", text)
     picked = m.group(1) if m else None
-    return {"id": q["id"], "model": model, "condition": cond, "picked": picked, "correct": picked == q["answer"],
-            "targets_past": q["targets_past"], "steps": steps, "input_tokens": usage_in, "output_tokens": usage_out}
+    return {
+        "id": q["id"],
+        "model": model,
+        "condition": cond,
+        "picked": picked,
+        "correct": picked == q["answer"],
+        "targets_past": q["targets_past"],
+        "steps": steps,
+        "input_tokens": usage_in,
+        "output_tokens": usage_out,
+    }
 
 
 def _bootstrap_ci(xs: list[bool], n: int = 2000, seed: int = 0) -> tuple[float, float]:
