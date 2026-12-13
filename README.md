@@ -1,13 +1,15 @@
 # Tahrir — the law as it stood on any date, for AI agents
 
-**Tahrir** (Uzbek: *edition, revision*) is an MCP server that gives AI agents point-in-time law:
-the exact text that applied on a date, what changed between revisions, verbatim citations pinned to a
-content hash, and `verify_citation` — a check that catches stale legal quotes in answers an AI has already written.
+**Tahrir** (Uzbek: *edition, revision*) is an MCP server that fact-checks AI legal answers in time.
+`audit_answer` takes a whole chatbot answer, finds every quote and article reference in it, and checks each
+against the text in force on the date the answer is about: outdated wording, articles that did not exist yet,
+quotes that never were the law. Every verdict comes with an Ed25519-signed receipt that anyone can verify offline.
+Underneath: point-in-time text, revision diffs and verbatim citations pinned to a content hash.
 
 Sources: **lex.uz** (National Database of Legislation of Uzbekistan — official Uzbek text and LexUz's
 unofficial Russian translation) and **eCFR** (US Code of Federal Regulations, history since 2017).
 
-![Demo page](docs/img/light-1440-hero.png)
+![Audit of an AI answer: five issues found, each with the revision that decides it](docs/img/light-1440-audit.png)
 
 ## Why
 
