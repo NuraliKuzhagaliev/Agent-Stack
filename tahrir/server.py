@@ -392,6 +392,7 @@ async def verify_citation(
     receipt (check it with verify_receipt).
     """
     started = time.time()
+    await wait_for_warm_up(source, act_id)
     try:
         data = await engine().verify(source, act_id, quote, claimed_date)
         args = {"source": source, "act_id": act_id, "quote": quote, "claimed_date": claimed_date}
@@ -419,6 +420,7 @@ async def audit_answer(
     duplicate_of. answer: 1-12000 characters.
     """
     started = time.time()
+    await wait_for_warm_up(source, act_id)
     try:
         data = await engine().audit(source, act_id, answer, as_of)
         args = {"source": source, "act_id": act_id, "answer": answer, "as_of": as_of}
@@ -719,6 +721,7 @@ async def api_verify(request: Request) -> Response:
         return _media_type_error()
     except TahrirError as exc:
         return _err(exc)
+    await wait_for_warm_up(body.get("source"), body.get("act"))
     return await _run(
         lambda: engine().verify(body.get("source"), body.get("act"), body.get("quote"), body.get("date") or None)
     )
@@ -732,6 +735,7 @@ async def api_audit(request: Request) -> Response:
         return _media_type_error()
     except TahrirError as exc:
         return _err(exc)
+    await wait_for_warm_up(body.get("source"), body.get("act"))
     return await _run(
         lambda: engine().audit(body.get("source"), body.get("act"), body.get("answer"), body.get("date") or None)
     )
@@ -758,6 +762,7 @@ async def well_known_keys(request: Request) -> Response:
 
 WARM_MAX_REVISIONS = 40  # per act; the demo acts have far fewer
 _warm_task: asyncio.Task[None] | None = None
+_warm_done: set[tuple[str, str]] = set()  # acts whose warm-up has finished (cached or given up)
 
 
 def warm_acts(raw: str | None = None) -> list[tuple[str, str]]:
@@ -782,14 +787,32 @@ async def warm_cache(acts: list[tuple[str, str]]) -> None:
             print(f"tahrir warm-up: {source}:{act_id} cached ({len(revisions)} revisions)", file=sys.stderr)
         except Exception as exc:  # noqa: BLE001 - warm-up is best effort; never crash the server
             print(f"tahrir warm-up: {source}:{act_id} stopped ({type(exc).__name__})", file=sys.stderr)
+        finally:
+            _warm_done.add((source, act_id))
+
+
+WARM_WAIT_S = 45.0  # longest a request on a warming act waits for the warm-up to finish
 
 
 def start_warm_up() -> None:
-    """Start the cache warm-up once, in the server's event loop (first /healthz: Render's health check after start)."""
+    """Start the cache warm-up once, in the server's event loop: at ASGI lifespan start-up (every process start,
+    including a wake-up of a sleeping free instance), and again on /healthz if start-up did not run it."""
     global _warm_task
     acts = warm_acts()
     if _warm_task is None and acts:
         _warm_task = asyncio.get_running_loop().create_task(warm_cache(acts))
+
+
+async def wait_for_warm_up(source: object, act_id: object) -> None:
+    """A check on an act that is still being warmed waits for the warm-up (at most WARM_WAIT_S), so the first audit
+    after a start compares every revision instead of the few one request may fetch. Other acts never wait."""
+    act = (str(source), str(act_id).strip())
+    task = _warm_task
+    if task is None or task.done() or act not in warm_acts() or act in _warm_done:
+        return
+    deadline = time.monotonic() + WARM_WAIT_S
+    while act not in _warm_done and not task.done() and time.monotonic() < deadline:
+        await asyncio.sleep(0.25)  # acts are warmed one after another; wait only for this one
 
 
 @mcp.custom_route("/healthz", methods=["GET"])
@@ -943,6 +966,16 @@ class SecurityHeaders:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "lifespan":
+
+            async def receive_and_warm() -> Message:
+                message = await receive()
+                if message["type"] == "lifespan.startup":
+                    start_warm_up()
+                return message
+
+            await self.app(scope, receive_and_warm, send)
+            return
         if scope["type"] != "http" or scope.get("path", "").startswith("/mcp"):
             await self.app(scope, receive, send)
             return

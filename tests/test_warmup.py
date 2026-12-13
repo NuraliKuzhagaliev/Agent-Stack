@@ -24,6 +24,7 @@ def engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Tahrir:
     )
     monkeypatch.setattr(server, "_engine", eng)
     monkeypatch.setattr(server, "_warm_task", None)
+    monkeypatch.setattr(server, "_warm_done", set())
     return eng
 
 
@@ -74,3 +75,59 @@ def test_healthz_without_warm_acts_starts_nothing(engine: Tahrir, monkeypatch: p
     with TestClient(server.create_app()) as client:
         assert client.get("/healthz").json()["ok"] is True
     assert server._warm_task is None
+
+
+def test_lifespan_startup_starts_warm_up(engine: Tahrir, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[tuple[str, str]]] = []
+
+    async def fake_warm(acts: list[tuple[str, str]]) -> None:
+        calls.append(acts)
+
+    monkeypatch.setenv("TAHRIR_WARM_ACTS", f"lexuz:{LEXUZ_ACT_ID}")
+    monkeypatch.setattr(server, "warm_cache", fake_warm)
+    with TestClient(server.create_app()):  # runs the ASGI lifespan; no request is made
+        pass
+    assert calls == [[("lexuz", LEXUZ_ACT_ID)]]
+
+
+async def test_checks_on_a_warming_act_wait_for_the_warm_up(engine: Tahrir, monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    order: list[str] = []
+    release = asyncio.Event()
+
+    async def slow_warm() -> None:
+        await release.wait()
+        order.append("warmed")
+
+    monkeypatch.setenv("TAHRIR_WARM_ACTS", f"lexuz:{LEXUZ_ACT_ID}")
+    monkeypatch.setattr(server, "_warm_task", asyncio.get_running_loop().create_task(slow_warm()))
+
+    async def check() -> None:
+        await server.wait_for_warm_up("lexuz", LEXUZ_ACT_ID)
+        order.append("checked")
+
+    waiting = asyncio.create_task(check())
+    await server.wait_for_warm_up("ecfr", "12:1026.52")  # another act never waits
+    order.append("other act")
+    release.set()
+    await waiting
+    assert order == ["other act", "warmed", "checked"]
+
+
+async def test_a_check_waits_only_for_its_own_act(engine: Tahrir, monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    release = asyncio.Event()
+
+    async def warm_two() -> None:
+        server._warm_done.add(("lexuz", LEXUZ_ACT_ID))  # first act done; the second is still being warmed
+        await release.wait()
+
+    monkeypatch.setenv("TAHRIR_WARM_ACTS", f"lexuz:{LEXUZ_ACT_ID},ecfr:12:1026.52")
+    task = asyncio.get_running_loop().create_task(warm_two())
+    monkeypatch.setattr(server, "_warm_task", task)
+    await asyncio.sleep(0)
+    await asyncio.wait_for(server.wait_for_warm_up("lexuz", LEXUZ_ACT_ID), 1)  # returns at once
+    release.set()
+    await task
