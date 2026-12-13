@@ -763,6 +763,7 @@ async def well_known_keys(request: Request) -> Response:
 WARM_MAX_REVISIONS = 40  # per act; the demo acts have far fewer
 _warm_task: asyncio.Task[None] | None = None
 _warm_done: set[tuple[str, str]] = set()  # acts whose warm-up has finished (cached or given up)
+_warm_deadline: float | None = None  # monotonic time after which no request waits for the warm-up any more
 
 
 def warm_acts(raw: str | None = None) -> list[tuple[str, str]]:
@@ -778,8 +779,10 @@ def warm_acts(raw: str | None = None) -> list[tuple[str, str]]:
 
 async def warm_cache(acts: list[tuple[str, str]]) -> None:
     """Fetch every revision of the given acts into the snapshot cache, so the first audit after a (re)start checks
-    all revisions instead of the few a single request may fetch. Failures stop that act only and are logged."""
-    for source, act_id in acts:
+    all revisions instead of the few a single request may fetch. Acts are warmed concurrently (revisions of one act
+    one after another); a failure stops that act only and is logged."""
+
+    async def warm_one(source: str, act_id: str) -> None:
         try:
             revisions = (await engine().revisions(source, act_id))["revisions"]
             for rev in revisions[-WARM_MAX_REVISIONS:]:
@@ -790,29 +793,36 @@ async def warm_cache(acts: list[tuple[str, str]]) -> None:
         finally:
             _warm_done.add((source, act_id))
 
+    await asyncio.gather(*(warm_one(source, act_id) for source, act_id in acts))
 
-WARM_WAIT_S = 45.0  # longest a request on a warming act waits for the warm-up to finish
+
+WARM_WAIT_S = 45.0  # requests wait for the warm-up only during its first WARM_WAIT_S seconds
 
 
 def start_warm_up() -> None:
     """Start the cache warm-up once, in the server's event loop: at ASGI lifespan start-up (every process start,
     including a wake-up of a sleeping free instance), and again on /healthz if start-up did not run it."""
-    global _warm_task
+    global _warm_task, _warm_deadline
     acts = warm_acts()
     if _warm_task is None and acts:
+        _warm_deadline = time.monotonic() + WARM_WAIT_S
         _warm_task = asyncio.get_running_loop().create_task(warm_cache(acts))
 
 
 async def wait_for_warm_up(source: object, act_id: object) -> None:
-    """A check on an act that is still being warmed waits for the warm-up (at most WARM_WAIT_S), so the first audit
-    after a start compares every revision instead of the few one request may fetch. Other acts never wait."""
-    act = (str(source), str(act_id).strip())
+    """A check on an act that is still being warmed waits for that act, so the first audit after a start compares
+    every revision instead of the few one request may fetch. All waiting ends WARM_WAIT_S after the warm-up started
+    (one shared deadline, so a slow source cannot make every request wait in turn). Other acts and malformed ids
+    (left to the tool's own validation) never wait."""
+    if not isinstance(source, str) or not isinstance(act_id, str):
+        return
+    act = (source, act_id.strip())
     task = _warm_task
     if task is None or task.done() or act not in warm_acts() or act in _warm_done:
         return
-    deadline = time.monotonic() + WARM_WAIT_S
+    deadline = _warm_deadline if _warm_deadline is not None else time.monotonic() + WARM_WAIT_S
     while act not in _warm_done and not task.done() and time.monotonic() < deadline:
-        await asyncio.sleep(0.25)  # acts are warmed one after another; wait only for this one
+        await asyncio.sleep(0.2)
 
 
 ROBOTS_TXT = "User-agent: *\nAllow: /\n"

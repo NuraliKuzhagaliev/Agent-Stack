@@ -25,6 +25,7 @@ def engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Tahrir:
     monkeypatch.setattr(server, "_engine", eng)
     monkeypatch.setattr(server, "_warm_task", None)
     monkeypatch.setattr(server, "_warm_done", set())
+    monkeypatch.setattr(server, "_warm_deadline", None)
     return eng
 
 
@@ -139,3 +140,39 @@ def test_robots_txt_allows_crawlers(engine: Tahrir) -> None:
         head = client.head("/robots.txt")
     assert got.status_code == 200 and got.text == "User-agent: *\nAllow: /\n"
     assert got.headers["content-type"].startswith("text/plain") and head.status_code == 200
+
+
+async def test_waiting_ends_at_the_shared_deadline(engine: Tahrir, monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    import time
+
+    release = asyncio.Event()
+    monkeypatch.setenv("TAHRIR_WARM_ACTS", f"lexuz:{LEXUZ_ACT_ID}")
+    task = asyncio.get_running_loop().create_task(release.wait())
+    monkeypatch.setattr(server, "_warm_task", task)
+    monkeypatch.setattr(server, "_warm_deadline", time.monotonic() - 1)  # the warm-up started long ago
+    await asyncio.wait_for(server.wait_for_warm_up("lexuz", LEXUZ_ACT_ID), 1)  # no wait past the deadline
+    await asyncio.wait_for(server.wait_for_warm_up("lexuz", int(LEXUZ_ACT_ID)), 1)  # malformed id: no wait
+    release.set()
+    await task
+
+
+async def test_acts_are_warmed_concurrently(engine: Tahrir, monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    started: list[str] = []
+    gate = asyncio.Event()
+
+    async def revisions(source: str, act_id: str) -> dict[str, object]:
+        started.append(act_id)
+        await gate.wait()
+        return {"revisions": []}
+
+    monkeypatch.setattr(engine, "revisions", revisions)
+    run = asyncio.create_task(server.warm_cache([("lexuz", "1"), ("ecfr", "12:1026.52")]))
+    for _ in range(20):
+        await asyncio.sleep(0)
+    assert sorted(started) == ["1", "12:1026.52"]  # the second act did not wait for the first
+    gate.set()
+    await run
+    assert server._warm_done == {("lexuz", "1"), ("ecfr", "12:1026.52")}
