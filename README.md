@@ -9,6 +9,9 @@ Underneath: point-in-time text, revision diffs and verbatim citations pinned to 
 Sources: **lex.uz** (National Database of Legislation of Uzbekistan — official Uzbek text and LexUz's
 unofficial Russian translation) and **eCFR** (US Code of Federal Regulations, history since 2017).
 
+Live: [demo](https://tahrir-mcp.onrender.com) · MCP endpoint `https://tahrir-mcp.onrender.com/mcp` ·
+listed on [Wellknown](https://wellknown.network/agents/tahrir) with verified ownership and live tool checks.
+
 ![Audit of an AI answer: five issues found, each with the revision that decides it](docs/img/light-1440-audit.png)
 
 ## Why
@@ -97,6 +100,8 @@ claude mcp add --transport http tahrir http://127.0.0.1:8000/mcp
 ```
 
 Hosted demo: <https://tahrir-mcp.onrender.com> · MCP endpoint: `https://tahrir-mcp.onrender.com/mcp` (Streamable HTTP, no account). The free instance sleeps when idle: the first request after a pause takes up to a minute.
+Agents can also discover it through the [Wellknown index](https://wellknown.network/agents/tahrir): the record is
+owner-verified (`.wellknown-verify` in this repository) and Wellknown's crawler observes the live tool list.
 
 ## Architecture
 
