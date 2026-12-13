@@ -1,0 +1,10 @@
+{
+ "keys": [
+  {
+   "kid": "tahrir-offline-demo",
+   "alg": "Ed25519",
+   "public_key": "5pa6bgDqy9PicZ4DAhL4tRnYdGU8SW7a42lusoMJCTk",
+   "ephemeral": false
+  }
+ ]
+}

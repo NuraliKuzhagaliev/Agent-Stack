@@ -1,0 +1,130 @@
+{
+ "answer": "Согласно ст. 27¹ Закона «О персональных данных», операторы обязаны хранить данные граждан на территории Узбекистана. Статья 3 говорит, что закон не распространяется на обработку «персональных данных физическим лицом в личных, бытовых целях и не связанной с его профессиональной или коммерческой деятельностью».",
+ "result": {
+  "act": {
+   "source": "lexuz",
+   "act_id": "4396428",
+   "title": "О персональных данных",
+   "lang": "ru",
+   "url": "https://lex.uz/ru/docs/4396428",
+   "official_status": "unofficial Russian translation (LexUz)"
+  },
+  "as_of": "2020-01-01",
+  "today": "2026-12-13",
+  "verdict": "issues_found",
+  "summary": {
+   "checked": 3,
+   "ok": 0,
+   "issues": 3,
+   "not_checked": 0
+  },
+  "findings": [
+   {
+    "id": 1,
+    "kind": "reference",
+    "span": [
+     9,
+     16
+    ],
+    "text": "ст. 27¹",
+    "article": "Статья 27¹",
+    "act_id": "4396428",
+    "status": "not_yet_in_act",
+    "severity": "error",
+    "message": "Статья 27¹ did not exist on 2020-01-01: the revision in force then (2019-10-01) does not contain it. It first appears in the revision of 2021-01-15.",
+    "evidence": {
+     "revision_date": "2019-10-01",
+     "first_revision": "2021-01-15"
+    },
+    "receipt": null
+   },
+   {
+    "id": 2,
+    "kind": "reference",
+    "span": [
+     117,
+     125
+    ],
+    "text": "Статья 3",
+    "article": "Статья 3",
+    "act_id": "4396428",
+    "status": "amended_since",
+    "severity": "warning",
+    "message": "Статья 3 is in the revision in force on 2020-01-01 (2019-10-01), but its text was amended on 2026-03-27.",
+    "evidence": {
+     "revision_date": "2019-10-01",
+     "amended_on": "2026-03-27"
+    },
+    "receipt": null
+   },
+   {
+    "id": 3,
+    "kind": "quote",
+    "span": [
+     179,
+     308
+    ],
+    "text": "персональных данных физическим лицом в личных, бытовых целях и не связанной с его профессиональной или коммерческой деятельностью",
+    "article": "Статья 3",
+    "act_id": "4396428",
+    "status": "accurate_then_amended",
+    "severity": "warning",
+    "message": "The quote matches Статья 3 as of 2019-10-01, so it was the law on 2020-01-01; the wording was amended on 2026-03-27 and the current text differs.",
+    "evidence": {
+     "revision_date": "2019-10-01",
+     "amended_on": "2026-03-27",
+     "current_text": "обработке персональных данных физическим лицом в личных и бытовых целях;",
+     "segments": [
+      {
+       "op": "equal",
+       "text": "персональных данных физическим лицом в личных"
+      },
+      {
+       "op": "delete",
+       "text": ","
+      },
+      {
+       "op": "insert",
+       "text": " и"
+      },
+      {
+       "op": "equal",
+       "text": " бытовых целях"
+      },
+      {
+       "op": "delete",
+       "text": " и не связанной с его профессиональной или коммерческой деятельностью"
+      },
+      {
+       "op": "equal",
+       "text": ";"
+      }
+     ]
+    },
+    "receipt": {
+     "v": 1,
+     "alg": "Ed25519",
+     "kid": "tahrir-offline-demo",
+     "ephemeral": false,
+     "payload": {
+      "v": 1,
+      "tool": "audit_answer",
+      "source": "lexuz",
+      "act_id": "4396428",
+      "article": "Статья 3",
+      "revision_date": "2019-10-01",
+      "status": "accurate_then_amended",
+      "quote_sha256": "c44dd72a65a88c5ab4850313f13cdea9f9dd40c936f040a835bedbdb2105193e",
+      "snapshot_sha256": "22e60b5da9aa4543fd675070b95d63fa49d88d234f711ccddd81ffccc5bafdf6",
+      "source_url": "https://lex.uz/ru/docs/4396428?ONDATE=01.10.2019%2000",
+      "retrieved_at": "2026-12-12T22:22:50Z",
+      "issued_at": "2026-12-13T00:53:08Z"
+     },
+     "signature": "ABaO67vktVVcZMQh4rWEspbGbzysQj3TyabWta6IEkw8y7DL65qK2nC8K63VAUDSWaDzUldGBTPWkH4TbPxzCw"
+    }
+   }
+  ],
+  "disclaimer": "Informational text retrieved from a public source; not legal advice. Check the official publication before relying on it.",
+  "attribution": "Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan"
+ }
+}

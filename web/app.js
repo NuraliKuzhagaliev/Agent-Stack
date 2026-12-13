@@ -1,113 +1,9 @@
-// Tahrir demo page: act + date explorer, revision timeline, as-of text, diff, and quote verification.
+// Tahrir demo page: answer audit, act + date explorer, revision timeline, as-of text, diff, and quote verification.
 import { ApiError, dataMode, onModeChange, request } from "./api.js";
+import { initAudit, setAuditActs } from "./audit.js";
+import { receiptChip } from "./receipt.js";
+import { $, announce, copyText, emptyState, errorState, flashCopied, h, icon, inlineSegs, miniCopy, scrollBehavior, seal, segs, shortHash, skLine } from "./dom.js";
 import { articleNumber, daysBetween, dmy, formatDate, isIsoDate, normalizeArticle, normalizeText, todayISO } from "./util.js";
-
-/* ---------------------------------------------------------------- DOM helpers */
-
-const $ = (sel) => document.querySelector(sel);
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-function h(tag, attrs, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs ?? {})) {
-    if (v === null || v === undefined || v === false) continue;
-    if (k === "class") el.className = v;
-    // CSSOM, not a style attribute: allowed under the page's CSP (style-src 'self').
-    else if (k === "style") el.style.cssText = String(v);
-    else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
-    else if (v === true) el.setAttribute(k, "");
-    else el.setAttribute(k, String(v));
-  }
-  for (const c of children.flat(Infinity)) {
-    if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : String(c));
-  }
-  return el;
-}
-
-function icon(name, cls = "icon") {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", cls);
-  svg.setAttribute("aria-hidden", "true");
-  const use = document.createElementNS(SVG_NS, "use");
-  use.setAttribute("href", `#i-${name}`);
-  svg.append(use);
-  return svg;
-}
-
-function svgEl(tag, attrs, text) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-  if (text) el.textContent = text;
-  return el;
-}
-
-let sealCount = 0;
-/** Circular "seal" stamp: ring text + small caption + date + optional hash line. Decorative (aria-hidden). */
-function seal({ ring, small, date, sub }) {
-  const id = `seal-ring-${++sealCount}`;
-  const svg = svgEl("svg", { viewBox: "0 0 120 120", class: "seal", "aria-hidden": "true", focusable: "false" });
-  const defs = svgEl("defs", {});
-  defs.append(svgEl("path", { id, d: "M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0" }));
-  const rotor = svgEl("g", { class: "seal-rotor" });
-  const text = svgEl("text", { class: "seal-ring-text" });
-  const tp = svgEl("textPath", { href: `#${id}`, textLength: 272, lengthAdjust: "spacing" }, ring);
-  text.append(tp);
-  rotor.append(text);
-  svg.append(
-    defs,
-    svgEl("circle", { cx: 60, cy: 60, r: 57, class: "seal-edge" }),
-    svgEl("circle", { cx: 60, cy: 60, r: 35, class: "seal-inner" }),
-    rotor,
-    svgEl("text", { x: 60, y: sub ? 50 : 54, class: "seal-small", "text-anchor": "middle" }, small),
-    svgEl("text", { x: 60, y: sub ? 66 : 70, class: "seal-date", "text-anchor": "middle" }, date),
-  );
-  if (sub) svg.append(svgEl("text", { x: 60, y: 78, class: "seal-hash", "text-anchor": "middle" }, sub));
-  return svg;
-}
-
-const announcer = $("#announcer");
-function announce(msg) {
-  announcer.textContent = "";
-  window.setTimeout(() => (announcer.textContent = msg), 30);
-}
-
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const ta = h("textarea", { class: "sr-only", "aria-hidden": "true" });
-    ta.value = text;
-    document.body.append(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    ta.remove();
-    return ok;
-  }
-}
-
-function flashCopied(btn, what) {
-  btn.classList.add("is-copied");
-  const label = btn.querySelector(".copy-btn-text, .mini-copy-text");
-  const prev = label?.textContent;
-  if (label) label.textContent = "Copied";
-  announce(`${what} copied to clipboard.`);
-  window.setTimeout(() => {
-    btn.classList.remove("is-copied");
-    if (label && prev) label.textContent = prev;
-  }, 1600);
-}
-
-function miniCopy(text, what) {
-  const btn = h("button", { type: "button", class: "mini-copy", "aria-label": `Copy ${what}` }, icon("copy"), h("span", { class: "mini-copy-text" }, "Copy"));
-  btn.addEventListener("click", async () => {
-    if (await copyText(text)) flashCopied(btn, what);
-  });
-  return btn;
-}
-
-const shortHash = (hex) => (hex && hex.length > 16 ? `${hex.slice(0, 8)}…${hex.slice(-8)}` : hex ?? "");
 
 /* ---------------------------------------------------------------- acts, sources, articles */
 
@@ -160,42 +56,6 @@ const ARTICLE_PLACEHOLDERS = { lexuz: "Filter by article, e.g. 3 or 27¹", ecfr:
 /** A revision label worth showing next to its date (skips labels that only restate the date). */
 const meaningfulLabel = (label, date) => (label && !label.includes(date) ? label : "");
 
-/* ---------------------------------------------------------------- shared states */
-
-const ERROR_TITLES = {
-  before_history: "Before the first known revision",
-  not_found: "Not found",
-  bad_request: "Check the request",
-  upstream: "Source text unavailable",
-  network: "Connection problem",
-};
-
-function errorState(err, onRetry) {
-  const code = err instanceof ApiError ? err.code : "error";
-  return h(
-    "div",
-    { class: "state state-error fade-in", role: "alert" },
-    h("div", { class: "state-icon" }, icon("alert")),
-    h("p", { class: "state-title" }, ERROR_TITLES[code] ?? "Something went wrong"),
-    h("p", { class: "state-text" }, err?.message || "The request failed."),
-    h("p", { class: "state-code" }, `error.code: ${code}`),
-    onRetry && h("div", { class: "state-actions" }, h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: onRetry }, icon("retry"), "Try again")),
-  );
-}
-
-function emptyState({ title, text, actions = [] }) {
-  return h(
-    "div",
-    { class: "state state-empty fade-in" },
-    h("div", { class: "state-icon" }, icon("search")),
-    h("p", { class: "state-title" }, title),
-    text && h("p", { class: "state-text" }, text),
-    actions.length > 0 && h("div", { class: "state-actions" }, actions),
-  );
-}
-
-const skLine = (w) => h("div", { class: "sk sk-line", style: `width:${w}%` });
-
 /* ---------------------------------------------------------------- state */
 
 const params = new URLSearchParams(window.location.search);
@@ -234,15 +94,27 @@ const revisionLabel = (date) => state.revisions.find((r) => r.date === date)?.la
 
 /* ---------------------------------------------------------------- header, hero, theme */
 
+/** Public deployment; a page served from another public host (a self-hosted copy) points at its own /mcp. */
+const PUBLIC_MCP = "https://tahrir-mcp.onrender.com/mcp";
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost|.*\.test)$/;
+function mcpEndpoint() {
+  const { protocol, hostname, origin } = window.location;
+  return protocol === "https:" && !LOCAL_HOST.test(hostname) ? `${origin}/mcp` : PUBLIC_MCP;
+}
+
+const COPY_NAMES = { "mcp-url": "MCP endpoint", "mcp-cmd": "Claude Code command", "mcp-json": "JSON config" };
+
 function initHero() {
-  const origin = window.location.origin && window.location.origin !== "null" ? window.location.origin : "https://<host>";
-  const url = `${origin}/mcp`;
+  // Formats checked against the Claude Code MCP docs: `claude mcp add --transport http <name> <url>` and
+  // .mcp.json {"mcpServers": {"<name>": {"type": "http", "url": "<url>"}}}.
+  const url = mcpEndpoint();
   $("#mcp-url").textContent = url;
   $("#mcp-cmd").textContent = `claude mcp add --transport http tahrir ${url}`;
+  $("#mcp-json").textContent = JSON.stringify({ mcpServers: { tahrir: { type: "http", url } } }, null, 2);
   document.querySelectorAll("[data-copy-target]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const target = document.getElementById(btn.dataset.copyTarget);
-      if (await copyText(target.textContent.trim())) flashCopied(btn, btn.dataset.copyTarget === "mcp-url" ? "MCP endpoint" : "Command");
+      if (await copyText(target.textContent.trim())) flashCopied(btn, COPY_NAMES[btn.dataset.copyTarget] ?? "Text");
     });
   });
   document.querySelector("[data-story='as-of']").addEventListener("click", () => {
@@ -295,6 +167,7 @@ async function loadActs() {
     const { acts } = await request("acts");
     showDataMode();
     state.acts = acts ?? [];
+    setAuditActs(state.acts);
     select.replaceChildren(...state.acts.map((a, i) => h("option", { value: String(i) }, actOptionText(a))));
     initVerifyActs();
     if (!state.acts.length) {
@@ -322,6 +195,7 @@ async function loadActs() {
   } catch (err) {
     select.replaceChildren(h("option", {}, "Acts unavailable"));
     initVerifyActs();
+    setAuditActs([]);
     renderAsOfError(err, loadActs);
     $("#diff-body").replaceChildren(errorState(err, loadActs));
     $("#diff-body").setAttribute("aria-busy", "false");
@@ -789,32 +663,7 @@ function compare(from, to, article) {
   $("#diff-to").value = to;
   syncUrl();
   loadDiff(article);
-  $("#diff").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-}
-
-/** A marked segment; surrounding whitespace stays outside the highlight so words do not run together. */
-function mark(op, text) {
-  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
-  const [, lead, core, trail] = m;
-  if (!core) return [text];
-  const tag = op === "delete" ? "del" : "ins";
-  const word = op === "delete" ? "deleted" : "inserted";
-  return [lead, h(tag, { class: op === "delete" ? "seg-del" : "seg-ins" }, h("span", { class: "sr-only" }, `[${word}: `), core, h("span", { class: "sr-only" }, "]")), trail];
-}
-
-/** One side of a side-by-side diff: "before" shows deletions, "after" shows insertions. */
-function segs(segments, side) {
-  return (segments ?? []).flatMap((s) => {
-    if (s.op === "equal") return [s.text];
-    if (s.op === "delete" && side === "before") return mark("delete", s.text);
-    if (s.op === "insert" && side === "after") return mark("insert", s.text);
-    return [];
-  });
-}
-
-/** Inline (unified) rendering: deletions and insertions in reading order. */
-function inlineSegs(segments) {
-  return (segments ?? []).flatMap((s) => (s.op === "equal" ? [s.text] : mark(s.op, s.text)));
+  $("#diff").scrollIntoView({ behavior: scrollBehavior() });
 }
 
 function cell(labelText, cls, ...content) {
@@ -998,7 +847,7 @@ function verifyMetaItem(title, ...value) {
 
 /** Open a revision of the act a verify result belongs to: switches the explorer's act when needed. */
 function openInExplorer(act, { date, article = "", from = "", to = "" }, target) {
-  const scroll = () => $(target).scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const scroll = () => $(target).scrollIntoView({ behavior: scrollBehavior() });
   const known = state.acts.find((a) => actKey(a) === actKey(act)) ?? act;
   if (actKey(known) !== actKey(state.act)) {
     switchAct(known, { date: date ?? state.date, article, from, to });
@@ -1090,6 +939,7 @@ function renderVerifyResult(r, act) {
         meta,
         sections,
         actions.length > 0 && h("div", { class: "result-actions" }, actions),
+        r.receipt && receiptChip(r.receipt, "this quote check"),
         h("p", { class: "small muted" }, r.disclaimer ?? ""),
       ),
     ),
@@ -1226,5 +1076,9 @@ initHero();
 initAsOfControls();
 initDiffControls();
 initVerify();
+initAudit({
+  knownAct: (source, actId) => state.acts.find((a) => a.source === source && a.act_id === actId) ?? null,
+  openInExplorer,
+});
 renderAsOfSkeleton();
 loadActs();

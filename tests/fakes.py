@@ -207,7 +207,49 @@ def make_lexuz_source() -> FakeSource:
     )
 
 
-def make_ecfr_source() -> FakeSource:
+REGZ_ACT_ID = "12:1026.52"
+REGZ_FEE_2017 = "(A) $25 for the first violation of the account terms;"
+REGZ_FEE_2021 = "(A) $29 for the first violation of the account terms;"
+REGZ_FEE_2023 = "(A) $30 for the first violation of the account terms;"
+
+
+def _regz_versions() -> list[tuple[Revision, list[Provision]]]:
+    """12 CFR 1026.52 shaped like the eCFR adapter output: (b)(1)(ii)(A) changes in every revision, (a) never."""
+    label = "§ 1026.52"
+
+    def version(day: date, fee: str) -> tuple[Revision, list[Provision]]:
+        return Revision(day, ""), [
+            Provision("1026.52", "article", "§ 1026.52 Limitations on fees.", label),
+            _par("1026.52(a)", f"{label}(a)", "(a) Limitations during first year after account opening."),
+            _par("1026.52(b)", f"{label}(b)", "(b) Limitations on the amount of penalty fees."),
+            _par("1026.52(b)(1)", f"{label}(b)", "(1) General rule. A card issuer must not impose a penalty fee."),
+            _par("1026.52(b)(1)(ii)", f"{label}(b)", "(ii) Safe harbors. A card issuer may impose a fee of:"),
+            _par("1026.52(b)(1)(ii)(A)", f"{label}(b)", fee),
+        ]
+
+    return [
+        version(date(2017, 1, 1), REGZ_FEE_2017),
+        version(date(2021, 1, 1), REGZ_FEE_2021),
+        version(date(2023, 1, 1), REGZ_FEE_2023),
+    ]
+
+
+def make_ecfr_source(with_regz: bool = False) -> FakeSource:
+    """eCFR fake with 17 CFR 240.10b-5; `with_regz` adds 12 CFR 1026.52 with three revisions."""
+    source = _make_ecfr_source()
+    if with_regz:
+        ref = ActRef(
+            "ecfr",
+            REGZ_ACT_ID,
+            "12 CFR § 1026.52 Limitations on fees.",
+            "en",
+            "https://www.ecfr.gov/current/title-12/section-1026.52",
+        )
+        source.acts[REGZ_ACT_ID] = FakeAct(ref, _regz_versions(), "unofficial editorial compilation (eCFR)")
+    return source
+
+
+def _make_ecfr_source() -> FakeSource:
     ref = ActRef(
         "ecfr",
         ECFR_ACT_ID,

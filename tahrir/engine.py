@@ -19,7 +19,9 @@ from difflib import SequenceMatcher
 from itertools import pairwise
 from typing import Any, Literal, TypeVar, cast
 
+from tahrir.audit import MIN_QUOTE_WORDS, Claim, extract_claims, refers_to_other_act
 from tahrir.models import DISCLAIMER, ActRef, Provision, Revision, Snapshot, normalize_text, sha256_text
+from tahrir.receipts import Signer, default_signer
 from tahrir.sources.base import Source, SourceError
 from tahrir.store import SnapshotStore
 
@@ -51,6 +53,26 @@ FUZZY_CHAR_CHECKS = 3  # windows per article that get the character-level ratio
 CPU_WAIT_S = 3.0  # how long a request waits for a CPU slot before it is answered "busy"
 NOT_FOUND_TTL_S = 3600.0  # unknown acts are remembered this long, so repeated lookups do not hit the source
 MAX_NOT_FOUND_ENTRIES = 10_000
+
+MAX_ANSWER_CHARS = 12_000  # audit: answer length
+MAX_AUDIT_CHECKS = 12  # audit: distinct quotes / references checked per request; the rest are not_checked
+MAX_AUDIT_ACTS = 3  # audit: the audited act plus eCFR sections the answer names itself
+AUDIT_EVIDENCE_CHARS = 2_000  # audit: current_text in evidence, per finding
+AUDIT_DIFF_CHARS = 4_000  # audit: article text compared word by word for amended_since
+
+SEVERITY: dict[str, str] = {
+    "current": "ok",
+    "in_force": "ok",
+    "accurate_then_amended": "warning",
+    "amended_since": "warning",
+    "wrong_date": "error",
+    "repealed": "error",
+    "never_matched": "error",
+    "not_yet_in_act": "error",
+    "not_in_act": "error",
+    "not_checked": "info",
+}
+_SEVERITY_RANK = {"info": 0, "ok": 1, "warning": 2, "error": 3}
 
 ATTRIBUTION: dict[str, str] = {
     "lexuz": "Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan",
@@ -658,6 +680,105 @@ def _short_repr(value: object) -> str:
     return r if len(r) <= 60 else r[:57] + "..."
 
 
+def _clip_sentence(text: str, limit: int = 160) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 3].rstrip() + "..."
+
+
+def _article_texts(provisions: list[Provision]) -> list[str]:
+    """Normalised text of an article's own units; notes (amendment remarks) do not count as a change."""
+    return [normalize_text(p.text) for p in provisions if p.kind in ("article", "paragraph")]
+
+
+# ---------------------------------------------------------------- per-request state
+
+
+class _SnapshotPool:
+    """Snapshots used by one request. Each revision is loaded once per request; `optional` revisions that are not
+    cached yet are fetched from upstream only while the request's fetch budget lasts."""
+
+    def __init__(self, engine: Tahrir, fetch_budget: int) -> None:
+        self._engine = engine
+        self.fetch_budget = fetch_budget
+        self.fetched = 0
+        self._snaps: dict[tuple[str, str, date], Snapshot] = {}
+
+    async def required(self, source: str, act_id: str, on: date) -> Snapshot:
+        """Snapshot in force on `on` (always loaded; errors propagate)."""
+        revs = await self._engine._revisions(source, act_id)
+        eligible = [r.date for r in revs if r.date <= on]
+        if eligible:
+            snap = self._snaps.get((source, act_id, max(eligible)))
+            if snap is not None:
+                return dataclasses.replace(snap, requested_date=on, revisions=revs or snap.revisions)
+        snap = await self._engine._snapshot_at(source, act_id, on)
+        self._snaps[(source, act_id, snap.revision_date)] = snap
+        return snap
+
+    async def optional(self, source: str, act_id: str, rev_date: date) -> Snapshot | None:
+        """Snapshot of an exact revision: from this request, the cache, or upstream within the budget, else None."""
+        key = (source, act_id, rev_date)
+        snap = self._snaps.get(key)
+        if snap is not None:
+            return snap
+        snap = await self._engine.store.get_snapshot(source, act_id, rev_date)
+        if snap is None:
+            if self.fetched >= self.fetch_budget:
+                return None
+            self.fetched += 1
+            snap = await self._engine._snapshot_at(source, act_id, rev_date)
+        self._snaps[key] = snap
+        return snap
+
+
+@dataclass
+class _VerifyInputs:
+    """Revisions a quote is compared against (shared by all quotes of one act in an audit)."""
+
+    current: Snapshot
+    snaps: dict[date, Snapshot]
+    claimed_rev: date | None
+    claimed_note: str
+    beyond_window: int  # past revisions outside the window of max_verify_revisions
+    skipped: int  # past revisions inside the window that were not fetched (fetch budget spent)
+
+
+@dataclass
+class VerifyOutcome:
+    status: str
+    explanation: str
+    matches: dict[date, QuoteMatch | None]  # after "exact evidence wins" filtering
+    ref: QuoteMatch | None  # the match the status is based on
+    ref_date: date | None
+    amended_on: date | None  # exact amendment date, when the checked revisions establish it
+    not_at_claimed: bool  # current, but the revision in force on the claimed date does not contain it
+    current_block: dict[str, Any] | None
+    segments: list[dict[str, str]]
+
+
+@dataclass
+class _RefCheck:
+    """Result of checking one article reference (audit)."""
+
+    status: str
+    article: str | None
+    message: str
+    evidence: dict[str, Any]
+    diff: tuple[str, str] | None = None  # (text on the date, current text) for word segments
+
+
+@dataclass
+class _AuditItem:
+    id: int
+    claim: Claim
+    act_id: str | None  # act the claim is checked against; None when it cannot be checked
+    article: str | None  # article label to resolve: the reference, or the reference a quote is linked to
+    note: str | None = None  # not_checked message
+    key: tuple[str, ...] | None = None  # identical claims are checked once
+    dup_of: _AuditItem | None = None  # an earlier identical claim whose result this one shares
+    finding: dict[str, Any] | None = None
+
+
 # ---------------------------------------------------------------- engine
 
 
@@ -677,9 +798,12 @@ class Tahrir:
         allowed_acts: Mapping[str, Collection[str]] | None = None,
         cpu_gate: CpuGate | None = None,
         clock: Callable[[], float] = time.monotonic,
+        signer: Signer | None = None,
     ) -> None:
         """`allowed_acts` (source -> act ids) turns on catalog-only mode: other acts are refused without any
-        upstream request. `cpu_gate` defaults to the process-wide CPU_GATE."""
+        upstream request. `cpu_gate` defaults to the process-wide CPU_GATE; `signer` (receipts) to the process-wide
+        signer from TAHRIR_SIGNING_KEY."""
+        self._signer = signer
         self.sources = dict(sources)
         self.store = store
         self._today = today
@@ -687,6 +811,10 @@ class Tahrir:
         self._cpu = cpu_gate or CPU_GATE
         self._clock = clock
         self._not_found: dict[tuple[str, str], tuple[float, str]] = {}  # (source, act_id) -> (expires_at, message)
+
+    @property
+    def signer(self) -> Signer:
+        return self._signer or default_signer()
 
     # ---- validation -------------------------------------------------------
 
@@ -762,6 +890,16 @@ class Tahrir:
                 "pass the exact sentence(s) you want to verify.",
             )
         return value
+
+    @staticmethod
+    def _answer(answer: object) -> str:
+        """The answer as given (not stripped: finding spans are offsets into this exact string)."""
+        if not isinstance(answer, str) or not answer.strip() or len(answer) > MAX_ANSWER_CHARS:
+            raise TahrirError(
+                "bad_request",
+                f"answer must be 1-{MAX_ANSWER_CHARS} characters: the AI-written answer to audit, as plain text.",
+            )
+        return answer
 
     @staticmethod
     def _query(query: object) -> str:
@@ -860,22 +998,51 @@ class Tahrir:
         self, source: str, act_id: str, snap: Snapshot, article: str, max_checks: int = 6
     ) -> date | None:
         """Earliest later revision that contains `article`, or None if no checked revision has it."""
+        found, _exact = await self._first_revision_scan(
+            snap, article, lambda d: self._snapshot_at(source, act_id, d), max_checks
+        )
+        return found
+
+    async def _first_revision_scan(
+        self,
+        snap: Snapshot,
+        article: str,
+        get: Callable[[date], Awaitable[Snapshot | None]],
+        max_checks: int = 6,
+    ) -> tuple[date | None, bool]:
+        """(earliest revision after `snap` that contains `article`, whether that is exact).
+
+        Walks back from the latest revision (up to today) while the article is present. Not exact when the walk
+        stopped before reaching a revision without it: `max_checks` reached, or `get` returned None (budget spent).
+        """
         later = [r.date for r in snap.revisions if snap.revision_date < r.date <= self._today()]
         if not later:
-            return None
-        latest = await self._snapshot_at(source, act_id, later[-1])
-        try:
-            self._select_article(latest, article)
-        except TahrirError:
-            return None
+            return None, True
+        latest = await get(later[-1])
+        if latest is None or not self._has_article(latest, article):
+            return None, True
         found = later[-1]
-        for rev_date in reversed(later[:-1][-(max_checks - 1) :]):
-            try:
-                self._select_article(await self._snapshot_at(source, act_id, rev_date), article)
-            except TahrirError:
-                break
+        earlier = later[:-1]
+        window = earlier[-(max_checks - 1) :] if max_checks > 1 else []
+        for rev_date in reversed(window):
+            candidate = await get(rev_date)
+            if candidate is None:
+                return found, False
+            if not self._has_article(candidate, article):
+                return found, True
             found = rev_date
-        return found
+        return found, len(window) == len(earlier)
+
+    def _has_article(self, snap: Snapshot, article: str) -> bool:
+        return self._try_select(snap, article) is not None
+
+    def _try_select(self, snap: Snapshot, article: str) -> tuple[list[Provision], str] | None:
+        try:
+            return self._select_article(snap, article)
+        except TahrirError as exc:
+            if exc.code != "not_found":
+                raise
+            return None
 
     async def _current(self, source: str, act_id: str) -> Snapshot:
         return await self._snapshot_at(source, act_id, self._today())
@@ -1156,8 +1323,36 @@ class Tahrir:
             "citation": build_citation(snap.act, label, snap.revision_date),
             "source_url": snap.source_url,
             "truncated": truncated,
+            "receipt": self._receipt("cite", snap, label, None, quote),
             **self._common(source),
         }
+
+    def _receipt(
+        self,
+        tool: str,
+        snap: Snapshot,
+        article: str | None,
+        status: str | None,
+        quote: str,
+        snapshot_sha256: str | None = None,
+    ) -> dict[str, Any]:
+        """Signed receipt over text of `snap`. `quote` is the source text attested (cite: the article quote; verify
+        and audit: the matched source text, or the checked quote when nothing matched); its hash is sha256_text, as
+        cite's quote_sha256. The payload holds only strings, integers and null. See tahrir/receipts.py."""
+        return self.signer.sign(
+            {
+                "tool": tool,
+                "source": snap.act.source,
+                "act_id": snap.act.act_id,
+                "article": article,
+                "revision_date": snap.revision_date.isoformat(),
+                "status": status,
+                "quote_sha256": sha256_text(quote),
+                "snapshot_sha256": snapshot_sha256 or snap.sha256,
+                "source_url": snap.source_url,
+                "retrieved_at": snap.retrieved_at,
+            }
+        )
 
     async def verify(
         self, source: str, act_id: str, quote: str, claimed_date: str | date | None = None
@@ -1166,15 +1361,33 @@ class Tahrir:
         act_id = self._act_id(act_id)
         q = self._quote(quote)
         claimed = None if claimed_date is None else self._date(claimed_date, "claimed_date")
-        today = self._today()
+        pool = _SnapshotPool(self, self.max_verify_fetches)
+        inputs = await self._verify_inputs(pool, source, act_id, claimed)
 
-        current = await self._current(source, act_id)
+        def compute() -> dict[str, Any]:
+            outcome = self._verify_outcome(q, claimed, inputs, MatchBudget.starting_now())
+            result = self._verify_dict(source, q, claimed, inputs, outcome)
+            snap = inputs.snaps[outcome.ref_date] if outcome.ref_date is not None else inputs.current
+            article = outcome.ref.label if outcome.ref is not None else None
+            attested = outcome.ref.text if outcome.ref is not None else q
+            result["receipt"] = self._receipt("verify_citation", snap, article, outcome.status, attested)
+            return result
+
+        # Matching and the word diff are CPU-bound: bounded concurrency, off the event loop.
+        return await self._cpu.run(compute)
+
+    async def _verify_inputs(
+        self, pool: _SnapshotPool, source: str, act_id: str, claimed: date | None
+    ) -> _VerifyInputs:
+        """The current revision, the one in force on `claimed`, and up to max_verify_revisions other past ones."""
+        today = self._today()
+        current = await pool.required(source, act_id, today)
         snaps: dict[date, Snapshot] = {current.revision_date: current}
         claimed_rev: date | None = None
         claimed_note = ""
         if claimed is not None:
             try:
-                claimed_snap = await self._snapshot_at(source, act_id, claimed)
+                claimed_snap = await pool.required(source, act_id, claimed)
             except TahrirError as exc:
                 if exc.code != "before_history":
                     raise
@@ -1183,47 +1396,27 @@ class Tahrir:
                 claimed_rev = claimed_snap.revision_date
                 snaps.setdefault(claimed_rev, claimed_snap)
 
-        # Newest first. Cached revisions are free; at most max_verify_fetches others are fetched from upstream,
-        # so one request cannot fan out into many source requests. Repeating the request checks more.
+        # Newest first. Cached revisions are free; uncached ones are fetched only within the pool's budget
+        # (max_verify_fetches per request), so one request cannot fan out into many source requests.
         others = [r.date for r in reversed(current.revisions) if r.date <= today and r.date not in snaps]
         window = others[: self.max_verify_revisions]
-        beyond_window = len(others) - len(window)
-        skipped = fetched = 0
+        skipped = 0
         for d in window:
-            snap = await self.store.get_snapshot(source, act_id, d)
+            snap = await pool.optional(source, act_id, d)
             if snap is None:
-                if fetched >= self.max_verify_fetches:
-                    skipped += 1
-                    continue
-                fetched += 1
-                snap = await self._snapshot_at(source, act_id, d)
+                skipped += 1
+                continue
             snaps[d] = snap
+        return _VerifyInputs(current, snaps, claimed_rev, claimed_note, len(others) - len(window), skipped)
 
-        def compute() -> dict[str, Any]:
-            budget = MatchBudget.starting_now()
-            memo: dict[str, tuple[float, int, int]] = {}
-            matches = {d: find_quote(q, s.provisions, memo, budget) for d, s in snaps.items()}
-            return self._verify_report(
-                source, q, claimed, claimed_rev, claimed_note, current, snaps, matches, beyond_window, skipped, budget
-            )
-
-        # Matching and the word diff are CPU-bound: bounded concurrency, off the event loop.
-        return await self._cpu.run(compute)
-
-    def _verify_report(
-        self,
-        source: str,
-        q: str,
-        claimed: date | None,
-        claimed_rev: date | None,
-        claimed_note: str,
-        current: Snapshot,
-        snaps: Mapping[date, Snapshot],
-        matches: Mapping[date, QuoteMatch | None],
-        beyond_window: int,
-        skipped: int,
-        budget: MatchBudget,
-    ) -> dict[str, Any]:
+    def _verify_outcome(
+        self, q: str, claimed: date | None, inputs: _VerifyInputs, budget: MatchBudget
+    ) -> VerifyOutcome:
+        """Match `q` in every revision of `inputs` and decide its status (CPU-bound: run inside the CPU gate)."""
+        memo: dict[str, tuple[float, int, int]] = {}
+        matches = {d: find_quote(q, s.provisions, memo, budget) for d, s in inputs.snaps.items()}
+        current, snaps, claimed_rev = inputs.current, inputs.snaps, inputs.claimed_rev
+        beyond_window, skipped = inputs.beyond_window, inputs.skipped
         cur_date = current.revision_date
         # Exact evidence wins: if the quote occurs verbatim in some revision, near matches elsewhere are only
         # similar wordings (a dropped word or comma can change the law), so they must not make the quote "current".
@@ -1240,11 +1433,14 @@ class Tahrir:
         status: str
         ref_date: date | None
         ref: QuoteMatch | None
+        amended_on: date | None = None
+        not_at_claimed = False
         if cur_match is not None:
             status = "current"
             ref_date, ref = (claimed_rev, claimed_match) if claimed_match else (cur_date, cur_match)
             explanation = f"Quote matches {cur_match.label} in the current text (revision {cur_date})."
             if claimed_rev is not None and claimed_match is None:
+                not_at_claimed = True
                 explanation += (
                     f" It matches the current text but not the revision in force on {claimed} ({claimed_rev})."
                 )
@@ -1254,6 +1450,7 @@ class Tahrir:
         elif past:
             last_seen = max(past)
             amended = self._amended_when(current.revisions, matches, last_seen, cur_date)
+            amended_on = self._amended_exact(current.revisions, matches, last_seen, cur_date)
             if claimed_rev is not None and claimed_match is None:
                 # The quote is real law, but not the law in force on the date the answer claims.
                 status = "wrong_date"
@@ -1307,7 +1504,7 @@ class Tahrir:
                 f" The current text has a similar but different wording (similarity {near_current.similarity:.2f}); "
                 "the quoted wording itself is no longer in force."
             )
-        explanation += claimed_note
+        explanation += inputs.claimed_note
         if status != "current":
             if not fuzzy_allowed(q):
                 explanation += (
@@ -1331,7 +1528,14 @@ class Tahrir:
                 new_words = cur_article.words
                 j0, j1 = _map_word_range(ref.words, new_words, ref.start, ref.end)
                 segments = word_segments(ref.text, " ".join(new_words[j0:j1]))
+        return VerifyOutcome(
+            status, explanation, matches, ref, ref_date, amended_on, not_at_claimed, current_block, segments
+        )
 
+    def _verify_dict(
+        self, source: str, q: str, claimed: date | None, inputs: _VerifyInputs, outcome: VerifyOutcome
+    ) -> dict[str, Any]:
+        ref, ref_date = outcome.ref, outcome.ref_date
         matched = (
             None
             if ref is None or ref_date is None
@@ -1342,19 +1546,28 @@ class Tahrir:
                 "text": ref.text,
             }
         )
+        current = inputs.current
         return {
             "act": act_info(current.act, current.official_status),
             "quote": q,
             "claimed_date": claimed.isoformat() if claimed else None,
-            "status": status,
-            "explanation": explanation,
+            "status": outcome.status,
+            "explanation": outcome.explanation,
             "matched": matched,
-            "matching_revisions": sorted(d.isoformat() for d, m in matches.items() if m is not None),
-            "checked_revisions": sorted(d.isoformat() for d in snaps),
-            "current": current_block,
-            "segments": segments,
+            "matching_revisions": sorted(d.isoformat() for d, m in outcome.matches.items() if m is not None),
+            "checked_revisions": sorted(d.isoformat() for d in inputs.snaps),
+            "current": outcome.current_block,
+            "segments": outcome.segments,
             **self._common(source),
         }
+
+    @staticmethod
+    def _amended_exact(
+        revisions: list[Revision], matches: Mapping[date, QuoteMatch | None], last_seen: date, cur_date: date
+    ) -> date | None:
+        """The revision that changed the wording, when it was checked (see _amended_when); otherwise None."""
+        following = [r.date for r in revisions if last_seen < r.date <= cur_date]
+        return following[0] if following and following[0] in matches else None
 
     @staticmethod
     def _amended_when(
@@ -1373,3 +1586,438 @@ class Tahrir:
             f"The wording was last found in revision {last_seen}; the next revision ({nxt}) was not checked, so it "
             f"was amended on {nxt} or in a later revision up to {first_checked}."
         )
+
+    # ---- answer audit -----------------------------------------------------
+
+    async def audit(self, source: str, act_id: str, answer: str, as_of: str | date | None = None) -> dict[str, Any]:
+        """Fact-check the quotes and article references of an AI answer about one act, as of `as_of` (default today).
+
+        Deterministic: claims are extracted by tahrir.audit, quotes are checked with the verify rules (claimed date =
+        as_of) and references against the revision in force on as_of and the current text. At most MAX_AUDIT_CHECKS
+        distinct claims are checked; the whole audit shares one fetch budget (max_verify_fetches uncached past
+        revisions) and one CPU-gate slot.
+        """
+        self._source(source)
+        act_id = self._act_id(act_id)
+        text = self._answer(answer)
+        today = self._today()
+        on = today if as_of is None else self._date(as_of, "as_of")
+        pool = _SnapshotPool(self, self.max_verify_fetches)
+        main = await pool.required(source, act_id, today)  # an unknown or refused act fails the whole request
+        items = self._audit_items(source, act_id, main.act.title, extract_claims(text))
+        todo = [i for i in items if i.note is None and i.dup_of is None]
+
+        currents: dict[str, Snapshot] = {act_id: main}
+        at_date: dict[str, Snapshot | None] = {}
+        for target in dict.fromkeys(i.act_id for i in todo if i.act_id is not None):
+            try:
+                if target not in currents:
+                    currents[target] = await pool.required(source, target, today)
+                at_date[target] = await self._snapshot_or_none(pool, source, target, on)
+            except TahrirError as exc:
+                if target == act_id:
+                    raise
+                for i in todo:
+                    if i.act_id == target:
+                        i.note = self._act_unavailable(source, target, exc)
+        todo = [i for i in todo if i.note is None]
+
+        # Network first (references, then the revisions quotes are compared with), CPU work after in one gate slot.
+        ref_checks: dict[int, _RefCheck] = {}
+        for i in todo:
+            if i.claim.kind == "reference" and i.act_id is not None and i.article is not None:
+                ref_checks[i.id] = await self._check_reference(
+                    pool, source, i.act_id, currents[i.act_id], at_date[i.act_id], i.article, on, i.claim.text
+                )
+        inputs: dict[str, _VerifyInputs] = {}
+        for target in dict.fromkeys(i.act_id for i in todo if i.claim.kind == "quote" and i.act_id is not None):
+            inputs[target] = await self._verify_inputs(pool, source, target, on)
+
+        def compute() -> dict[str, Any]:
+            budget = MatchBudget.starting_now()
+            shas: dict[int, str] = {}
+            for i in todo:
+                if i.claim.kind == "quote" and i.act_id is not None:
+                    i.finding = self._quote_finding(i, inputs[i.act_id], on, budget, shas)
+                else:
+                    i.finding = self._reference_finding(i, ref_checks[i.id])
+            return self._audit_report(source, main, on, today, items)
+
+        return await self._cpu.run(compute) if todo else compute()
+
+    async def _snapshot_or_none(self, pool: _SnapshotPool, source: str, act_id: str, on: date) -> Snapshot | None:
+        """Snapshot in force on `on`, or None when `on` predates the act's known history."""
+        try:
+            return await pool.required(source, act_id, on)
+        except TahrirError as exc:
+            if exc.code != "before_history":
+                raise
+            return None
+
+    @staticmethod
+    def _act_unavailable(source: str, act_id: str, exc: TahrirError) -> str:
+        first = exc.message.split(". ")[0].rstrip(".")
+        return f"Not checked: {source} act {act_id} could not be loaded ({exc.code}: {_clip_sentence(first)})."
+
+    def _audit_items(self, source: str, act_id: str, act_title: str, claims: list[Claim]) -> list[_AuditItem]:
+        """One item per claim with its target act and article. Identical claims are checked once; claims beyond
+        MAX_AUDIT_CHECKS distinct ones, or in acts beyond MAX_AUDIT_ACTS, are not checked."""
+        items: list[_AuditItem] = []
+        first_by_key: dict[tuple[str, ...], _AuditItem] = {}
+        acts: list[str] = [act_id]
+        for n, claim in enumerate(claims, start=1):
+            target, article, note = self._audit_target(source, act_id, act_title, claim)
+            item = _AuditItem(n, claim, target, article, note)
+            items.append(item)
+            if target is None or note is not None:
+                continue
+            article_key = normalize_article(article) if article else ""
+            if claim.kind == "quote":
+                item.key = (target, "quote", normalize_text(claim.text).casefold(), article_key)
+            else:
+                item.key = (target, "reference", article_key)
+            if item.key in first_by_key:
+                item.dup_of = first_by_key[item.key]
+            elif len(first_by_key) >= MAX_AUDIT_CHECKS:
+                item.note = (
+                    f"Not checked: at most {MAX_AUDIT_CHECKS} quotes and references are checked per request; "
+                    "audit the rest of the answer separately."
+                )
+            elif target not in acts and len(acts) >= MAX_AUDIT_ACTS:
+                item.note = (
+                    f"Not checked: at most {MAX_AUDIT_ACTS} acts are checked per request; audit {target} separately."
+                )
+            else:
+                if target not in acts:
+                    acts.append(target)
+                first_by_key[item.key] = item
+        return items
+
+    def _audit_target(
+        self, source: str, act_id: str, act_title: str, claim: Claim
+    ) -> tuple[str | None, str | None, str | None]:
+        """(act to check the claim against, article label, not_checked message)."""
+        if claim.kind == "quote" and len(claim.text) > MAX_QUOTE_LEN:
+            return (
+                None,
+                None,
+                (
+                    f"Not checked: quotes longer than {MAX_QUOTE_LEN} characters are not matched; "
+                    "quote a shorter passage."
+                ),
+            )
+        ref = claim.reference
+        if ref is None:
+            return act_id, None, None
+        if ref.scheme == "section":
+            if source != "ecfr":
+                if claim.kind == "quote":
+                    return act_id, None, None  # an eCFR citation next to a quote: check the quote in this act
+                return (
+                    None,
+                    None,
+                    f"Not checked: “{ref.text}” is a US eCFR citation, but this audit is for a {source} act.",
+                )
+            title = str(ref.cfr_title) if ref.cfr_title is not None else act_id.partition(":")[0]
+            target = f"{title}:{ref.section}"
+            if len(target) > MAX_ACT_ID_LEN or not _ACT_ID_RE.match(target):
+                return None, None, f"Not checked: “{ref.text}” is not a valid eCFR section."
+            if target != act_id and self.allowed_acts is not None and target not in self.allowed_acts.get(source, ()):
+                return (
+                    None,
+                    None,
+                    (
+                        f"Not checked: eCFR section {target} is outside the catalog this server serves (catalog-only "
+                        "mode); self-host Tahrir to check it."
+                    ),
+                )
+            return target, ref.article, None
+        if source == "ecfr":
+            if claim.kind == "quote":
+                return act_id, None, None
+            return None, None, "Not checked: eCFR sections are cited by § number, not by article number."
+        other = refers_to_other_act(ref, act_title)
+        if other is not None:
+            return None, None, f"Not checked: the reference points to another act ({other}), not to «{act_title}»."
+        return act_id, ref.article, None
+
+    async def _check_reference(
+        self,
+        pool: _SnapshotPool,
+        source: str,
+        act_id: str,
+        cur: Snapshot,
+        at_d: Snapshot | None,
+        article: str,
+        on: date,
+        written: str,
+    ) -> _RefCheck:
+        """Status of an article reference as of `on`: in_force, amended_since, not_yet_in_act or not_in_act."""
+        if at_d is None:
+            return _RefCheck("not_checked", None, f"Not checked: {on} predates the known history of this act.", {})
+        rev_d, cur_rev = at_d.revision_date, cur.revision_date
+        sel_d, sel_c = self._try_select(at_d, article), self._try_select(cur, article)
+        evidence: dict[str, Any] = {"revision_date": rev_d.isoformat()}
+        if sel_d is not None:
+            label, texts_d = sel_d[1], _article_texts(sel_d[0])
+            if rev_d >= cur_rev or (sel_c is not None and _article_texts(sel_c[0]) == texts_d):
+                return _RefCheck(
+                    "in_force",
+                    label,
+                    f"{label} is in the revision in force on {on} ({rev_d}) and is unchanged in the current text "
+                    f"(revision {cur_rev}).",
+                    evidence,
+                )
+            changed, (after, until) = await self._article_changed(pool, source, act_id, cur, rev_d, article, texts_d)
+            if changed is not None:
+                evidence["amended_on"] = changed.isoformat()
+                when = f"on {changed}"
+            else:
+                evidence["amended_between"] = [after.isoformat(), until.isoformat()]
+                when = f"after {after} and on or before {until} (not every revision in between was checked)"
+            if sel_c is None:
+                evidence["current_revision"] = cur_rev.isoformat()
+                return _RefCheck(
+                    "amended_since",
+                    label,
+                    f"{label} is in the revision in force on {on} ({rev_d}), but it was removed {when} and is absent "
+                    f"from the current text (revision {cur_rev}).",
+                    evidence,
+                )
+            before_text = "\n".join(p.text for p in sel_d[0] if p.kind in ("article", "paragraph"))
+            current_text = "\n".join(p.text for p in sel_c[0] if p.kind in ("article", "paragraph"))
+            evidence["current_text"] = cap_text(current_text, AUDIT_EVIDENCE_CHARS)[0]
+            return _RefCheck(
+                "amended_since",
+                label,
+                f"{label} is in the revision in force on {on} ({rev_d}), but its text was amended {when}.",
+                evidence,
+                diff=(before_text, current_text),
+            )
+        evidence["current_revision"] = cur_rev.isoformat()
+        if sel_c is None:
+            return _RefCheck(
+                "not_in_act",
+                None,
+                f"“{written}” is not in this act: neither the revision in force on {on} ({rev_d}) nor the current "
+                f"text (revision {cur_rev}) contains it.",
+                evidence,
+            )
+        label = sel_c[1]
+        first, exact = await self._first_revision_scan(at_d, article, lambda d: pool.optional(source, act_id, d))
+        if first is None:  # `on` is after the current revision (a pending revision without the article)
+            return _RefCheck(
+                "not_in_act",
+                label,
+                f"{label} is in the current text (revision {cur_rev}) but not in the revision in force on {on} "
+                f"({rev_d}).",
+                evidence,
+            )
+        evidence["first_revision"] = first.isoformat()
+        if exact:
+            appears = f"it first appears in the revision of {first}"
+        else:
+            evidence["first_revision_exact"] = False
+            appears = f"it is in the revision of {first}, and earlier revisions after {rev_d} were not all checked"
+        return _RefCheck(
+            "not_yet_in_act",
+            label,
+            f"{label} did not exist on {on}: the revision in force then ({rev_d}) does not contain it; {appears}.",
+            evidence,
+        )
+
+    async def _article_changed(
+        self,
+        pool: _SnapshotPool,
+        source: str,
+        act_id: str,
+        cur: Snapshot,
+        rev_d: date,
+        article: str,
+        texts_d: list[str],
+    ) -> tuple[date | None, tuple[date, date]]:
+        """(first revision after rev_d whose article text differs, or None when the budget ran out first;
+        bounds (last revision with the same text, first revision known to differ))."""
+        last_same = rev_d
+        for d in [r.date for r in cur.revisions if rev_d < r.date <= cur.revision_date]:
+            snap = cur if d == cur.revision_date else await pool.optional(source, act_id, d)
+            if snap is None:
+                return None, (last_same, cur.revision_date)
+            selected = self._try_select(snap, article)
+            if selected is None or _article_texts(selected[0]) != texts_d:
+                return d, (last_same, d)
+            last_same = d
+        return cur.revision_date, (last_same, cur.revision_date)
+
+    def _quote_finding(
+        self, item: _AuditItem, inputs: _VerifyInputs, on: date, budget: MatchBudget, shas: dict[int, str]
+    ) -> dict[str, Any]:
+        q = item.claim.text
+        outcome = self._verify_outcome(q, on, inputs, budget)
+        status, ref = outcome.status, outcome.ref
+        severity = SEVERITY[status]
+        cur_rev, claimed_rev = inputs.current.revision_date, inputs.claimed_rev
+        label = ref.label if ref is not None else None
+        if status == "current":
+            if outcome.not_at_claimed:
+                severity = "error"  # quoted as the law on `on`, but that revision says something else
+                message = (
+                    f"The quote matches the current text of {label} (revision {cur_rev}), but not the revision in "
+                    f"force on {on} ({claimed_rev})"
+                )
+            elif claimed_rev is not None and claimed_rev != cur_rev:
+                message = (
+                    f"The quote matches {label} in the revision in force on {on} ({claimed_rev}) and in the current "
+                    f"text (revision {cur_rev})"
+                )
+            else:
+                message = f"The quote matches {label} in the current text (revision {cur_rev})"
+        elif status == "accurate_then_amended":
+            change = (
+                f"its wording was amended on {outcome.amended_on}"
+                if outcome.amended_on
+                else f"the current text (revision {cur_rev}) differs"
+            )
+            message = f"The quote matches {label} as of {outcome.ref_date}, but {change}"
+        elif status == "wrong_date":
+            found = sorted(d for d, m in outcome.matches.items() if m is not None)
+            message = (
+                f"The quote matches {label} in revision(s) {_date_list(found)}, but not the revision in force on "
+                f"{on} ({claimed_rev})"
+            )
+        elif status == "repealed":
+            message = (
+                f"The quote matches {label} as of {outcome.ref_date}, but that article is absent from the current "
+                f"text (revision {cur_rev})"
+            )
+        else:
+            others = len(inputs.snaps) - 1 - (1 if claimed_rev is not None and claimed_rev != cur_rev else 0)
+            where = f"the revision in force on {on} ({claimed_rev}), " if claimed_rev is not None else ""
+            message = (
+                f"The quote was not found in {where}the current text (revision {cur_rev}) or {others} other "
+                "checked revision(s)"
+            )
+            unchecked = inputs.beyond_window + inputs.skipped
+            if unchecked:
+                message += f"; {unchecked} older revision(s) were not checked"
+
+        evidence: dict[str, Any] = {}
+        article = label
+        if item.article is not None:
+            linked = self._try_select(inputs.current, item.article)
+            article = linked[1] if linked is not None else item.article
+            linked_key = normalize_article(item.article)
+            if ref is not None and not (
+                article_matches(ref.label, linked_key) or article_matches(item.article, ref.key)
+            ):
+                written = item.claim.reference.text if item.claim.reference is not None else item.article
+                message += f", although the answer attributes it to {written}"
+                evidence["matched_article"] = ref.label
+                if severity == "ok":
+                    severity = "warning"
+        if outcome.ref_date is not None:
+            evidence["revision_date"] = outcome.ref_date.isoformat()
+        if outcome.amended_on is not None:
+            evidence["amended_on"] = outcome.amended_on.isoformat()
+        if status != "current" and outcome.current_block is not None:
+            evidence["current_text"] = cap_text(outcome.current_block["text"], AUDIT_EVIDENCE_CHARS)[0]
+        if outcome.segments:
+            evidence["segments"] = outcome.segments
+        evidence["matching_revisions"] = sorted(d.isoformat() for d, m in outcome.matches.items() if m is not None)
+        evidence["checked_revisions"] = sorted(d.isoformat() for d in inputs.snaps)
+        evidence["detail"] = outcome.explanation
+
+        receipt = None
+        if ref is not None and outcome.ref_date is not None:
+            snap = inputs.snaps[outcome.ref_date]
+            if id(snap) not in shas:
+                shas[id(snap)] = snap.sha256
+            receipt = self._receipt("audit_answer", snap, ref.label, status, ref.text, shas[id(snap)])
+        return self._finding(item, item.act_id, article, status, severity, message + ".", evidence, receipt)
+
+    def _reference_finding(self, item: _AuditItem, check: _RefCheck) -> dict[str, Any]:
+        evidence = dict(check.evidence)
+        if check.diff is not None:
+            before, cut_before = cap_text(check.diff[0], AUDIT_DIFF_CHARS)
+            after, cut_after = cap_text(check.diff[1], AUDIT_DIFF_CHARS)
+            evidence["segments"] = word_segments(before, after)
+            if cut_before or cut_after:
+                evidence["segments_truncated"] = True
+        return self._finding(
+            item,
+            item.act_id,
+            check.article or item.article,
+            check.status,
+            SEVERITY[check.status],
+            check.message,
+            evidence,
+            None,
+        )
+
+    @staticmethod
+    def _finding(
+        item: _AuditItem,
+        act_id: str | None,
+        article: str | None,
+        status: str,
+        severity: str,
+        message: str,
+        evidence: dict[str, Any],
+        receipt: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        return {
+            "id": item.id,
+            "kind": item.claim.kind,
+            "span": [item.claim.start, item.claim.end],
+            "text": item.claim.text,
+            "article": article,
+            "act_id": act_id,
+            "status": status,
+            "severity": severity,
+            "message": message,
+            "evidence": evidence,
+            "receipt": receipt,
+        }
+
+    def _audit_report(
+        self, source: str, main: Snapshot, on: date, today: date, items: list[_AuditItem]
+    ) -> dict[str, Any]:
+        findings: list[dict[str, Any]] = []
+        for item in items:
+            if item.finding is None and item.dup_of is not None and item.dup_of.finding is not None:
+                first = item.dup_of.finding
+                item.finding = {
+                    **first,
+                    "id": item.id,
+                    "span": [item.claim.start, item.claim.end],
+                    "text": item.claim.text,
+                }
+            if item.finding is None:
+                note = item.note or "Not checked."
+                item.finding = self._finding(item, item.act_id, item.article, "not_checked", "info", note, {}, None)
+            findings.append(item.finding)
+        checked = [f for f in findings if f["status"] != "not_checked"]
+        ok = sum(1 for f in checked if f["severity"] == "ok")
+        summary = {
+            "checked": len(checked),
+            "ok": ok,
+            "issues": len(checked) - ok,
+            "not_checked": len(findings) - len(checked),
+        }
+        verdict = "nothing_checkable" if not checked else ("issues_found" if summary["issues"] else "ok")
+        note = None
+        if not findings:
+            note = (
+                f"No quotes (text in quote marks with at least {MIN_QUOTE_WORDS} words) or article references "
+                "were found in the answer."
+            )
+        return {
+            "act": act_info(main.act, main.official_status),
+            "as_of": on.isoformat(),
+            "today": today.isoformat(),
+            "verdict": verdict,
+            "summary": summary,
+            "findings": findings,
+            "note": note,
+            **self._common(source),
+        }

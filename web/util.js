@@ -103,6 +103,43 @@ export function wordSegments(before, after) {
   return segs;
 }
 
+/**
+ * Same bytes as Python json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False): keys sorted by code
+ * point, no spaces, non-ASCII kept. Receipt payloads hold strings, integers and null, where both encoders agree.
+ */
+export function canonicalJson(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  const keys = Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+}
+
+/** base64url (padded or not) -> bytes; null when malformed. */
+export function b64urlToBytes(s) {
+  if (typeof s !== "string" || !/^[A-Za-z0-9_-]*={0,2}$/.test(s)) return null;
+  try {
+    const b64 = s.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+/** Ed25519 check in the browser (WebCrypto). Returns true/false, or null when the browser has no Ed25519. */
+export async function verifyEd25519(publicKeyB64, signatureB64, payload) {
+  const key = b64urlToBytes(publicKeyB64);
+  const sig = b64urlToBytes(signatureB64);
+  if (!key || key.length !== 32 || !sig || sig.length !== 64) return false;
+  let cryptoKey;
+  try {
+    cryptoKey = await crypto.subtle.importKey("raw", key, { name: "Ed25519" }, false, ["verify"]);
+  } catch {
+    return null;
+  }
+  return crypto.subtle.verify({ name: "Ed25519" }, cryptoKey, sig, new TextEncoder().encode(canonicalJson(payload)));
+}
+
 /** Word-level similarity in [0, 1]. */
 export function similarity(a, b) {
   const x = tokenize(a.toLowerCase());

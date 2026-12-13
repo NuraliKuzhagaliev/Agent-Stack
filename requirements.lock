@@ -1,5 +1,5 @@
 # Pinned runtime dependencies of tahrir-mcp for deployment (Linux, CPython 3.13).
-# Generated from the development venv: the dependency closure of mcp, httpx, starlette and uvicorn
+# Generated from the development venv: the dependency closure of mcp, httpx, starlette, uvicorn and cryptography
 # (pyproject.toml), with platform markers evaluated for Linux. Install: pip install -r requirements.lock && pip install --no-deps .
 annotated-types==0.8.0
 anyio==4.16.0

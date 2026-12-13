@@ -1,0 +1,70 @@
+{
+ "act": {
+  "source": "lexuz",
+  "act_id": "4396428",
+  "title": "О персональных данных",
+  "lang": "ru",
+  "url": "https://lex.uz/ru/docs/4396428",
+  "official_status": "unofficial Russian translation (LexUz)"
+ },
+ "since": "2019-10-01",
+ "changes": [
+  {
+   "revision": {
+    "date": "2021-01-15",
+    "label": ""
+   },
+   "articles_changed": [
+    "Статья 27¹"
+   ]
+  },
+  {
+   "revision": {
+    "date": "2021-04-21",
+    "label": ""
+   },
+   "articles_changed": []
+  },
+  {
+   "revision": {
+    "date": "2023-11-29",
+    "label": ""
+   },
+   "articles_changed": [
+    "Статья 34"
+   ]
+  },
+  {
+   "revision": {
+    "date": "2026-03-27",
+    "label": ""
+   },
+   "articles_changed": [
+    "Статья 3",
+    "Статья 20",
+    "Статья 27¹"
+   ]
+  },
+  {
+   "revision": {
+    "date": "2026-07-25",
+    "label": ""
+   },
+   "articles_changed": [
+    "Статья 3"
+   ]
+  },
+  {
+   "revision": {
+    "date": "2026-09-12",
+    "label": ""
+   },
+   "articles_changed": [
+    "Статья 25"
+   ]
+  }
+ ],
+ "first_revision": {
+  "Статья 27¹": "2021-01-15"
+ }
+}

@@ -34,6 +34,12 @@
     <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
     <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4.5M12 8h.01"/></symbol>
+    <symbol id="i-seal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="6.5" stroke-dasharray="1.2 1.8"/><path d="m9.4 12.2 1.8 1.8 3.5-3.7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1M16 21h1a2 2 0 0 0 2-2v-5a2 2 0 0 1 2-2 2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></symbol>
   </svg>
 
   <a class="skip-link" href="#main">Skip to content</a>
@@ -49,10 +55,11 @@
         <span class="brand-word">Tahrir</span>
       </a>
       <nav class="site-nav" aria-label="Sections">
-        <a href="#explore">As of a date</a>
+        <a href="#audit">Audit<span class="nav-long">&nbsp;an answer</span></a>
+        <a href="#explore">As of<span class="nav-long">&nbsp;a date</span></a>
         <a href="#diff">Diff</a>
-        <a href="#verify">Verify a quote</a>
-        <a href="#tools">Tools</a>
+        <a href="#verify">Verify<span class="nav-long">&nbsp;a quote</span></a>
+        <a href="#connect">Connect</a>
       </nav>
       <div class="header-tools">
         <span class="data-mode" id="data-mode" hidden></span>
@@ -73,32 +80,16 @@
           <h1 id="hero-title" class="display">The law as it stood on any date<span class="display-dash"> —</span> <em>for AI agents.</em></h1>
           <p class="lede">
             <strong>Tahrir</strong> <span class="gloss">(Uzbek: “edition”)</span> serves the exact text in force on a date, the diff between revisions,
-            and citations pinned to a content hash. Its <code>verify_citation</code> tool catches stale legal quotes in answers an AI already wrote.
+            and citations pinned to a content hash. Its <code>audit_answer</code> tool fact-checks a whole AI answer — every quote and article reference — against the law on the date it is about, and signs what it found.
           </p>
 
-          <div class="connect" aria-label="Connect an agent">
-            <div class="copy-field">
-              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>MCP endpoint</span>
-              <code class="copy-value" id="mcp-url">https://…/mcp</code>
-              <button class="copy-btn" type="button" data-copy-target="mcp-url" aria-label="Copy MCP endpoint URL">
-                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
-              </button>
-            </div>
-            <div class="copy-field">
-              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Claude Code</span>
-              <code class="copy-value" id="mcp-cmd">claude mcp add --transport http tahrir https://…/mcp</code>
-              <button class="copy-btn" type="button" data-copy-target="mcp-cmd" aria-label="Copy Claude Code command">
-                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
-              </button>
-            </div>
-          </div>
-
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#explore" data-story="as-of">
-              See the law as of 1 Jan 2020<svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>
+            <a class="btn btn-primary" href="#audit">
+              Audit an AI answer<svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>
             </a>
-            <a class="btn btn-ghost" href="#verify">Check an AI answer<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+            <a class="btn btn-ghost" href="#explore" data-story="as-of">See the law as of 1 Jan 2020<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
           </div>
+          <p class="hero-connect"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>MCP over Streamable HTTP, no sign-up. <a href="#connect">Connect your agent</a></p>
         </div>
 
         <figure class="hero-figure" aria-labelledby="hero-fig-caption">
@@ -135,12 +126,64 @@
       </div>
     </section>
 
+    <!-- Audit: the headline capability -->
+    <section class="section section-audit" id="audit" aria-labelledby="audit-title">
+      <div class="wrap">
+        <header class="section-head audit-head">
+          <p class="section-num">audit_answer</p>
+          <h2 id="audit-title" class="section-title">Audit an AI answer</h2>
+          <p class="section-sub">Paste a chatbot’s whole answer. Tahrir finds every quote and article reference, checks each against the text in force on the date the answer is about, and signs what it found.</p>
+        </header>
+
+        <form class="audit-form card" id="audit-form" novalidate>
+          <div class="audit-controls">
+            <div class="field audit-field-act">
+              <label for="audit-act">Act the answer is about</label>
+              <div class="select-wrap">
+                <select id="audit-act"><option>О персональных данных — lex.uz 4396428 (ru)</option></select>
+              </div>
+            </div>
+            <div class="field audit-field-date">
+              <label for="audit-date">Date the answer is about <span class="optional">empty = today</span></label>
+              <input type="date" id="audit-date" aria-describedby="audit-date-hint">
+              <span class="sr-only" id="audit-date-hint">Quotes and references are checked against the revision in force on this date.</span>
+            </div>
+            <div class="audit-examples">
+              <span class="field-label" id="audit-examples-label">Try an example</span>
+              <div class="chip-row" role="group" aria-labelledby="audit-examples-label">
+                <button type="button" class="chip-btn" data-audit-example="ru" aria-pressed="false"><span lang="ru">Ответ</span> · lex.uz · 1 Jan 2020</button>
+                <button type="button" class="chip-btn" data-audit-example="en" aria-pressed="false">Answer · eCFR late fee · 1 Jun 2021</button>
+              </div>
+            </div>
+          </div>
+          <div class="field audit-field-answer">
+            <label for="audit-answer">AI answer to audit</label>
+            <textarea id="audit-answer" rows="5" required spellcheck="false" aria-describedby="audit-answer-hint audit-answer-error" placeholder="Paste the whole answer, quotes and article numbers included."></textarea>
+            <div class="audit-answer-foot">
+              <p class="hint" id="audit-answer-hint">Quotes in «…» or “…” and references such as ст. 27¹ or § 1026.52(b) are checked. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs the audit.</p>
+              <span class="audit-count" id="audit-count" aria-live="off">0 / 12,000</span>
+            </div>
+            <p class="field-error" id="audit-answer-error" hidden></p>
+          </div>
+          <div class="audit-submit-row">
+            <button type="submit" class="btn btn-primary" id="audit-submit">
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <svg class="icon" aria-hidden="true"><use href="#i-seal"/></svg>
+              <span class="btn-label">Audit answer</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="audit-result" id="audit-result" aria-live="polite" aria-busy="false"></div>
+      </div>
+    </section>
+
     <!-- Tools strip -->
     <section class="tools" id="tools" aria-labelledby="tools-title">
       <div class="wrap">
         <div class="tools-head">
           <h2 id="tools-title" class="kicker-title">How an agent uses it</h2>
-          <p class="muted">Six MCP tools. The page below calls the same engine through a REST API with the same JSON.</p>
+          <p class="muted">Eight MCP tools. This page calls the same engine through a REST API with the same JSON.</p>
         </div>
         <ol class="tool-list">
           <li><span class="tool-step">01</span><code class="tool-name">search_acts</code><span class="tool-desc">Find the act and its source.</span></li>
@@ -149,7 +192,39 @@
           <li><span class="tool-step">04</span><code class="tool-name">changes_since</code><span class="tool-desc">Which articles changed after a date.</span></li>
           <li><span class="tool-step">05</span><code class="tool-name">cite</code><span class="tool-desc">Quote + quote hash + reproducible link.</span></li>
           <li><span class="tool-step">06</span><code class="tool-name">verify_citation</code><span class="tool-desc">Check a quote an AI already wrote.</span></li>
+          <li><span class="tool-step">07</span><code class="tool-name">audit_answer</code><span class="tool-desc">Fact-check a whole answer: quotes and references.</span></li>
+          <li><span class="tool-step">08</span><code class="tool-name">verify_receipt</code><span class="tool-desc">Check a signed result, online or offline.</span></li>
         </ol>
+
+        <div class="connect-block" id="connect" role="region" aria-labelledby="connect-title">
+          <div class="connect-intro">
+            <h3 id="connect-title" class="kicker-title">Connect your agent</h3>
+            <p class="muted small">Remote MCP server, Streamable HTTP transport, no authentication. Add it to any client that speaks MCP over HTTP.</p>
+          </div>
+          <div class="connect-fields">
+            <div class="copy-field">
+              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>Endpoint</span>
+              <code class="copy-value" id="mcp-url">https://tahrir-mcp.onrender.com/mcp</code>
+              <button class="copy-btn" type="button" data-copy-target="mcp-url" aria-label="Copy MCP endpoint URL">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
+              </button>
+            </div>
+            <div class="copy-field">
+              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Claude Code</span>
+              <code class="copy-value" id="mcp-cmd">claude mcp add --transport http tahrir https://tahrir-mcp.onrender.com/mcp</code>
+              <button class="copy-btn" type="button" data-copy-target="mcp-cmd" aria-label="Copy Claude Code command">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
+              </button>
+            </div>
+            <div class="copy-field copy-field-block">
+              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-braces"/></svg>JSON config <span class="copy-label-note">.mcp.json</span></span>
+              <pre class="copy-pre"><code id="mcp-json">{"mcpServers":{"tahrir":{"type":"http","url":"https://tahrir-mcp.onrender.com/mcp"}}}</code></pre>
+              <button class="copy-btn" type="button" data-copy-target="mcp-json" aria-label="Copy JSON config">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -265,7 +340,7 @@
       <div class="wrap">
         <header class="section-head">
           <p class="section-num">verify_citation</p>
-          <h2 id="verify-title" class="section-title">Check an AI answer</h2>
+          <h2 id="verify-title" class="section-title">Check a single quote</h2>
           <p class="section-sub">Paste a legal quote from a chatbot’s answer. Tahrir finds which revision it came from and whether it is still the law.</p>
         </header>
 

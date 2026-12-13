@@ -25,12 +25,52 @@ a sha256 of the text and a source URL that reproduces it.
 | `law_as_of` | text as of a date, revision served, later and pending revisions, snapshot sha256, source URL, citation; `article_status: not_yet_in_act` when an article did not exist yet |
 | `law_diff` | articles added / removed / changed between two dates, with word-level segments; large diffs are capped and list `omitted_articles` |
 | `changes_since` | revisions after a date and the articles each changed |
-| `cite` | verbatim article quote + citation + quote and snapshot hashes |
-| `verify_citation` | `current` · `accurate_then_amended` · `wrong_date` · `repealed` · `never_matched`, with the checked and matching revisions and a diff to today's text |
+| `cite` | verbatim article quote + citation + quote and snapshot hashes + signed receipt |
+| `verify_citation` | `current` · `accurate_then_amended` · `wrong_date` · `repealed` · `never_matched`, with the checked and matching revisions, a diff to today's text and a signed receipt |
+| `audit_answer` | every quote and article reference in an AI answer, each with a status as of a date, a character span, a severity and a one-sentence message |
+| `verify_receipt` | checks a receipt from `cite`, `verify_citation` or `audit_answer` against the server's public key |
 
 All tools are read-only (`readOnlyHint`), return the full result as structured content and as compact JSON
 text (size-capped), and carry a disclaimer and attribution. Clients that read structured content can set
 `TAHRIR_TEXT_CONTENT=summary` to get a 1-3 line text summary instead.
+
+Resources: `tahrir://{source}/{act_id}@{date}` (the act as of a date, markdown with revision, sha256 and source URL),
+`tahrir://{source}/{act_id}/revisions` (JSON) and `tahrir://catalog` (JSON). Prompt: `verify-legal-answer(answer,
+source, act_id, as_of?)` asks the model to run `audit_answer` and rewrite the answer with the text in force on that
+date, citing revision dates.
+
+## Answer audit
+
+`audit_answer` (REST: `POST /api/audit`) takes a whole answer of up to 12 000 characters, the act it is about and the
+date it is about. Without an LLM it extracts:
+
+- quotes in «…», “…”, „…“, "…" or ‘…’ (at least 4 words and 20 characters), checked with the `verify_citation` rules
+  for that date;
+- article references: `ст. 27¹`, `статья 27-1`, `27-modda`, `Article 5`, `§ 1026.52(b)`, `12 CFR 1026.52`, reported as
+  `in_force`, `amended_since`, `not_yet_in_act` or `not_in_act` as of that date. `12 CFR …` citations are checked
+  against the section they name.
+
+A quote in the same sentence as a reference is checked against that article; if it matches a different article, the
+finding says so. Spans are code-point offsets into the answer, for highlighting. At most 12 distinct items are checked
+per request; one audit fetches at most 4 uncached past revisions and uses one CPU slot. References to other acts
+(`ст. 15 Гражданского кодекса`) and items over the limits are returned as `not_checked`. Extraction is pattern-based:
+unusual citation styles are missed, and an act title in quote marks right after "Закон"/"Law" is skipped on purpose.
+
+## Signed receipts
+
+`cite`, `verify_citation` and quotes in `audit_answer` carry a receipt: an Ed25519 signature over the act, article,
+revision date, status, a sha256 of the attested source text, the snapshot sha256, the source URL and the retrieval
+and issue times. It proves what Tahrir retrieved and concluded, and when; it does not certify that the text is legally
+authentic. Public keys are at `/.well-known/tahrir-keys.json`; check a receipt with `verify_receipt`,
+`POST /api/receipt/verify`, or offline:
+
+```bash
+python scripts/verify_receipt.py receipt.json --keys https://tahrir-mcp.onrender.com/.well-known/tahrir-keys.json
+python scripts/gen_signing_key.py .env    # self-hosting: writes TAHRIR_SIGNING_KEY / TAHRIR_KEY_ID, prints the public key
+```
+
+Without `TAHRIR_SIGNING_KEY` the server signs with an ephemeral key (`ephemeral: true`); its receipts stop verifying
+after a restart.
 
 ## Quick start
 
@@ -60,7 +100,9 @@ lex.uz / eCFR  ->  source adapters (rate-limited, TLS on)  ->  normalised provis
 - `tahrir/sources/lexuz.py` — parses lex.uz revision lists (`?ONDATE=` tokens) and article structure; stable element anchors.
 - `tahrir/sources/ecfr.py` — eCFR versioner API (`versions`, `full/{date}`), paragraph designators, featured sections.
 - `tahrir/engine.py` — the result contract in [`docs/api-contract.md`](docs/api-contract.md).
-- `tahrir/server.py` — MCP tools, REST API, per-IP rate limit.
+- `tahrir/audit.py` — quote and article-reference extraction for `audit_answer` (pure functions).
+- `tahrir/receipts.py` — Ed25519 receipts: signing, canonical JSON, verification.
+- `tahrir/server.py` — MCP tools, resources and prompt, REST API, per-IP rate limit.
 - `web/` — demo page (vanilla JS, no build step).
 - `bench/` — ChronoLaw-Bench generator, ground-truth audit and runner.
 

@@ -1,0 +1,97 @@
+{
+ "answer": "Under 12 CFR 1026.52(b), the safe harbor late fee is “$29 for the first violation” and Regulation Z § 1026.52(b)(1)(ii)(A) sets it.",
+ "result": {
+  "act": {
+   "source": "ecfr",
+   "act_id": "12:1026.52",
+   "title": "12 CFR § 1026.52 Limitations on fees.",
+   "lang": "en",
+   "url": "https://www.ecfr.gov/current/title-12/section-1026.52",
+   "official_status": "unofficial editorial compilation (eCFR); the annual CFR is the official edition"
+  },
+  "as_of": "2021-06-01",
+  "today": "2026-12-13",
+  "verdict": "issues_found",
+  "summary": {
+   "checked": 3,
+   "ok": 0,
+   "issues": 3,
+   "not_checked": 0
+  },
+  "findings": [
+   {
+    "id": 1,
+    "kind": "reference",
+    "span": [
+     6,
+     23
+    ],
+    "text": "12 CFR 1026.52(b)",
+    "article": "§ 1026.52(b)",
+    "act_id": "12:1026.52",
+    "status": "amended_since",
+    "severity": "warning",
+    "message": "§ 1026.52(b) is in the revision in force on 2021-06-01 (2020-01-01), but its text was amended on 2022-01-01.",
+    "evidence": {
+     "revision_date": "2020-01-01",
+     "amended_on": "2022-01-01"
+    },
+    "receipt": null
+   },
+   {
+    "id": 2,
+    "kind": "quote",
+    "span": [
+     54,
+     81
+    ],
+    "text": "$29 for the first violation",
+    "article": "§ 1026.52(b)",
+    "act_id": "12:1026.52",
+    "status": "never_matched",
+    "severity": "error",
+    "message": "Not found in any of the 9 revisions checked (similarity < 0.9). It may be paraphrased or invented; quote the text in force on 2021-06-01 (revision 2020-01-01) instead.",
+    "evidence": {
+     "revision_date": "2020-01-01"
+    },
+    "receipt": null
+   },
+   {
+    "id": 3,
+    "kind": "reference",
+    "span": [
+     100,
+     122
+    ],
+    "text": "§ 1026.52(b)(1)(ii)(A)",
+    "article": "§ 1026.52(b)(1)(ii)(A)",
+    "act_id": "12:1026.52",
+    "status": "amended_since",
+    "severity": "warning",
+    "message": "§ 1026.52(b)(1)(ii)(A) is in the revision in force on 2021-06-01 (2020-01-01), but its text was amended on 2022-01-01.",
+    "evidence": {
+     "revision_date": "2020-01-01",
+     "amended_on": "2022-01-01",
+     "current_text": "(A) $32;",
+     "segments": [
+      {
+       "op": "equal",
+       "text": "(A) $"
+      },
+      {
+       "op": "delete",
+       "text": "29"
+      },
+      {
+       "op": "insert",
+       "text": "32;"
+      }
+     ]
+    },
+    "receipt": null
+   }
+  ],
+  "disclaimer": "Informational text retrieved from a public source; not legal advice. Check the official publication before relying on it.",
+  "attribution": "Source: eCFR (ecfr.gov), unofficial editorial compilation"
+ }
+}
