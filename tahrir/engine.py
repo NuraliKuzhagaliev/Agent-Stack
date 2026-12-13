@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import functools
 import logging
 import os
 import re
@@ -19,7 +20,7 @@ from difflib import SequenceMatcher
 from itertools import pairwise
 from typing import Any, Literal, TypeVar, cast
 
-from tahrir.audit import MIN_QUOTE_WORDS, Claim, extract_claims, refers_to_other_act
+from tahrir.audit import MAX_CLAIMS, MIN_QUOTE_WORDS, Claim, Extraction, extract, refers_to_other_act
 from tahrir.models import DISCLAIMER, ActRef, Provision, Revision, Snapshot, normalize_text, sha256_text
 from tahrir.receipts import Signer, default_signer
 from tahrir.sources.base import Source, SourceError
@@ -55,7 +56,10 @@ NOT_FOUND_TTL_S = 3600.0  # unknown acts are remembered this long, so repeated l
 MAX_NOT_FOUND_ENTRIES = 10_000
 
 MAX_ANSWER_CHARS = 12_000  # audit: answer length
-MAX_AUDIT_CHECKS = 12  # audit: distinct quotes / references checked per request; the rest are not_checked
+MAX_AUDIT_CHECKS = 12  # audit: distinct quotes / references checked per request (quotes first); the rest not_checked
+MAX_AUDIT_FINDINGS = 100  # audit: findings returned (document order); later claims are counted in summary.omitted
+MAX_AUDIT_CANDIDATES = MAX_CLAIMS  # audit: extraction stops after this many quotes and references
+AUDIT_TIME_BUDGET_S = 2.0  # audit: matching and diffing time; items not reached by then are not_checked
 MAX_AUDIT_ACTS = 3  # audit: the audited act plus eCFR sections the answer names itself
 AUDIT_EVIDENCE_CHARS = 2_000  # audit: current_text in evidence, per finding
 AUDIT_DIFF_CHARS = 4_000  # audit: article text compared word by word for amended_since
@@ -91,6 +95,7 @@ _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _SOURCE_ERROR_RE = re.compile(r"^(not_found|bad_request|upstream|before_history|busy)\s*:\s*(.*)$", re.DOTALL)
 _TOKEN_RE = re.compile(r"\s+|\w+|[^\w\s]+")
 _NON_WORD_RE = re.compile(r"\W+")
+_PUNCT_RE = re.compile(r"[^\w\s]+")
 FUZZY_MAX_WINDOWS = 24  # verify: windows per article that get an exact similarity ratio
 _PREAMBLE_KEY = "\x00preamble"
 _PREAMBLE_LABEL = "(preamble)"
@@ -194,6 +199,7 @@ _ARTICLE_PREFIX_RE = re.compile(r"^(?:статья|ст\.?|article|art\.?|sectio
 _ARTICLE_SUFFIX_RE = re.compile(r"\s*-?\s*(?:modda|модда)$")
 
 
+@functools.lru_cache(maxsize=65_536)
 def normalize_article(label: str) -> str:
     """Canonical article key: 'Статья 27¹', 'статья 27¹', '27¹', '27-1' -> '27-1'; '§ 240.10b-5' -> '240.10b-5'."""
     t = normalize_text(label).casefold()
@@ -231,6 +237,58 @@ class ArticleGroup:
     @property
     def words(self) -> list[str]:
         return " ".join(self.texts).split()
+
+
+class ArticleText:
+    """Matching data of one article text (normalised words, case-folded text, punctuation-free words). Computed once
+    per distinct text and shared by every quote and every revision that contains the same article text."""
+
+    __slots__ = ("_bare", "_bare_set", "cf_text", "cf_words", "key", "words")
+
+    def __init__(self, words: list[str]) -> None:
+        self.words = words
+        self.key = " ".join(words)
+        self.cf_words = [w.casefold() for w in words]
+        self.cf_text = " ".join(self.cf_words)
+        self._bare: list[str] | None = None
+        self._bare_set: frozenset[str] | None = None
+
+    @property
+    def bare_words(self) -> list[str]:
+        """[_bare(w) for w in cf_words], in one regex pass: words contain no whitespace, so removing every
+        non-word, non-space character and splitting on single spaces keeps the words aligned (empty ones too)."""
+        if self._bare is None:
+            self._bare = _PUNCT_RE.sub("", self.cf_text).split(" ") if self.cf_words else []
+        return self._bare
+
+    @property
+    def bare_set(self) -> frozenset[str]:
+        if self._bare_set is None:
+            self._bare_set = frozenset(self.bare_words)
+        return self._bare_set
+
+
+@dataclass
+class ArticleIndex:
+    """A snapshot's article groups with their matching data, built once per snapshot per request."""
+
+    groups: dict[str, ArticleGroup]
+    texts: list[tuple[ArticleGroup, ArticleText]]
+
+    @classmethod
+    def build(cls, provisions: list[Provision], shared: dict[str, ArticleText] | None = None) -> ArticleIndex:
+        """`shared` (raw article text -> ArticleText) deduplicates identical article texts across revisions, so an
+        article that did not change is normalised once per request, not once per revision."""
+        shared = {} if shared is None else shared
+        groups = group_articles(provisions)
+        texts: list[tuple[ArticleGroup, ArticleText]] = []
+        for group in groups.values():
+            raw = "\n".join(p.text for p in group.provisions)
+            text = shared.get(raw)
+            if text is None:
+                text = shared[raw] = ArticleText(group.words)
+            texts.append((group, text))
+        return cls(groups, texts)
 
 
 def group_articles(provisions: list[Provision]) -> dict[str, ArticleGroup]:
@@ -502,7 +560,7 @@ def _candidate_windows(qset: set[str], bare_words: list[str], n: int) -> list[in
 
 
 def _fuzzy_in_article(
-    quote_cf: str, quote_bare: list[str], cf_words: list[str], budget: MatchBudget
+    quote_cf: str, quote_bare: list[str], article: ArticleText, budget: MatchBudget
 ) -> tuple[float, int, int]:
     """(ratio, start, end) of the best window of similar length with ratio >= MATCH_THRESHOLD, else (0.0, 0, 0).
 
@@ -511,9 +569,9 @@ def _fuzzy_in_article(
     the match. Shuffled or unrelated text fails the word stage cheaply. Stops early when `budget` runs out.
     """
     qset = set(quote_bare) - {""}
-    bare_words = [_bare(w) for w in cf_words]
-    if not qset or len(qset & set(bare_words)) / len(qset) < 0.5:
+    if not qset or len(qset & article.bare_set) / len(qset) < 0.5:
         return 0.0, 0, 0
+    bare_words, cf_words = article.bare_words, article.cf_words
     n = len(quote_bare)
     ranked: list[tuple[float, int, int]] = []
     seen: set[tuple[int, int]] = set()
@@ -552,7 +610,7 @@ def fuzzy_allowed(quote: str) -> bool:
 
 def find_quote(
     quote: str,
-    provisions: list[Provision],
+    provisions: list[Provision] | ArticleIndex,
     memo: dict[str, tuple[float, int, int]] | None = None,
     budget: MatchBudget | None = None,
 ) -> QuoteMatch | None:
@@ -560,32 +618,32 @@ def find_quote(
 
     Exact (case-insensitive) containment is always checked. Fuzzy matching runs only for quotes of at most
     FUZZY_MAX_QUOTE_LEN characters and only while `budget` lasts (default: FUZZY_TIME_BUDGET_S from now).
-    `memo` (keyed by article text) lets callers that scan many revisions skip articles that did not change.
+    `memo` (keyed by article text) lets callers that scan many revisions skip articles that did not change; pass an
+    ArticleIndex instead of provisions to reuse one snapshot's grouping and normalisation across quotes.
     """
+    index = provisions if isinstance(provisions, ArticleIndex) else ArticleIndex.build(provisions)
     quote_cf = normalize_text(quote).casefold()
     quote_bare = [_bare(w) for w in quote_cf.split()]
     fuzzy = len(quote_cf) <= FUZZY_MAX_QUOTE_LEN
     budget = MatchBudget.starting_now() if budget is None else budget
     memo = {} if memo is None else memo
     best: QuoteMatch | None = None
-    for group in group_articles(provisions).values():
-        words = group.words
-        text_key = " ".join(words)
-        if text_key not in memo:
-            cf_words = [w.casefold() for w in words]
-            cf_text = " ".join(cf_words)
-            pos = cf_text.find(quote_cf)
+    for group, article in index.texts:
+        result = memo.get(article.key)
+        if result is None:
+            pos = article.cf_text.find(quote_cf)
             if pos >= 0:
-                memo[text_key] = (1.0, *_word_span(cf_text, pos, len(quote_cf)))
+                result = (1.0, *_word_span(article.cf_text, pos, len(quote_cf)))
             elif fuzzy:
-                memo[text_key] = _fuzzy_in_article(quote_cf, quote_bare, cf_words, budget)
+                result = _fuzzy_in_article(quote_cf, quote_bare, article, budget)
             else:
-                memo[text_key] = (0.0, 0, 0)
-        ratio, start, end = memo[text_key]
+                result = (0.0, 0, 0)
+            memo[article.key] = result
+        ratio, start, end = result
         if ratio >= 1.0:
-            return QuoteMatch(group.key, group.label, 1.0, start, end, words)
+            return QuoteMatch(group.key, group.label, 1.0, start, end, article.words)
         if ratio >= MATCH_THRESHOLD and (best is None or ratio > best.similarity):
-            best = QuoteMatch(group.key, group.label, ratio, start, end, words)
+            best = QuoteMatch(group.key, group.label, ratio, start, end, article.words)
     return best
 
 
@@ -741,6 +799,16 @@ class _VerifyInputs:
     claimed_note: str
     beyond_window: int  # past revisions outside the window of max_verify_revisions
     skipped: int  # past revisions inside the window that were not fetched (fetch budget spent)
+    _indexes: dict[date, ArticleIndex] = field(default_factory=dict, repr=False)
+    _texts: dict[str, ArticleText] = field(default_factory=dict, repr=False)
+
+    def index(self, rev: date) -> ArticleIndex:
+        """Article index of one revision, built on first use (CPU-bound: call inside the CPU gate) and shared by every
+        quote of the request; identical article texts across revisions share their matching data."""
+        idx = self._indexes.get(rev)
+        if idx is None:
+            idx = self._indexes[rev] = ArticleIndex.build(self.snaps[rev].provisions, self._texts)
+        return idx
 
 
 @dataclass
@@ -1036,22 +1104,9 @@ class Tahrir:
     def _has_article(self, snap: Snapshot, article: str) -> bool:
         return self._try_select(snap, article) is not None
 
-    def _try_select(self, snap: Snapshot, article: str) -> tuple[list[Provision], str] | None:
-        try:
-            return self._select_article(snap, article)
-        except TahrirError as exc:
-            if exc.code != "not_found":
-                raise
-            return None
-
-    async def _current(self, source: str, act_id: str) -> Snapshot:
-        return await self._snapshot_at(source, act_id, self._today())
-
-    def _common(self, source: str) -> dict[str, str]:
-        return {"disclaimer": DISCLAIMER, "attribution": attribution(source)}
-
     @staticmethod
-    def _select_article(snap: Snapshot, article: str) -> tuple[list[Provision], str]:
+    def _try_select(snap: Snapshot, article: str) -> tuple[list[Provision], str] | None:
+        """Provisions of `article` and the act's own label, or None when the snapshot has no such article."""
         key = normalize_article(article)
         selected = [p for p in snap.provisions if p.article and article_matches(p.article, key)]
         if not selected and "(" in key:
@@ -1063,6 +1118,22 @@ class Tahrir:
                 prefix = "§ " if (selected[0].article or "").startswith("§") else ""
                 return selected, prefix + sub_label
         if not selected:
+            return None
+        # Prefer the source's own label that matches exactly ('§ 240.10b-5' over its '(a)', '(b)' sub-labels).
+        exact = next((p.article for p in selected if p.article and normalize_article(p.article) == key), None)
+        return selected, exact or selected[0].article or article
+
+    async def _current(self, source: str, act_id: str) -> Snapshot:
+        return await self._snapshot_at(source, act_id, self._today())
+
+    def _common(self, source: str) -> dict[str, str]:
+        return {"disclaimer": DISCLAIMER, "attribution": attribution(source)}
+
+    @classmethod
+    def _select_article(cls, snap: Snapshot, article: str) -> tuple[list[Provision], str]:
+        """Like _try_select, but raises not_found listing the available articles."""
+        found = cls._try_select(snap, article)
+        if found is None:
             labels = [g.label for g in group_articles(snap.provisions).values() if g.key != _PREAMBLE_KEY]
             shown = ", ".join(labels[:30]) + (", ..." if len(labels) > 30 else "")
             raise TahrirError(
@@ -1070,9 +1141,7 @@ class Tahrir:
                 f"Article {article!r} not found in {snap.act.source} act {snap.act.act_id} "
                 f"(revision {snap.revision_date.isoformat()}). Available articles: {shown or 'none'}.",
             )
-        # Prefer the source's own label that matches exactly ('§ 240.10b-5' over its '(a)', '(b)' sub-labels).
-        exact = next((p.article for p in selected if p.article and normalize_article(p.article) == key), None)
-        return selected, exact or selected[0].article or article
+        return found
 
     # ---- public API -------------------------------------------------------
 
@@ -1323,7 +1392,7 @@ class Tahrir:
             "citation": build_citation(snap.act, label, snap.revision_date),
             "source_url": snap.source_url,
             "truncated": truncated,
-            "receipt": self._receipt("cite", snap, label, None, quote),
+            "receipt": self._receipt("cite", snap, article=label, status=None, as_of=on, quote=quote),
             **self._common(source),
         }
 
@@ -1331,14 +1400,28 @@ class Tahrir:
         self,
         tool: str,
         snap: Snapshot,
+        *,
         article: str | None,
         status: str | None,
-        quote: str,
+        as_of: date | None,
+        quote: str | None = None,
+        matched: QuoteMatch | None = None,
+        checked_quote: str | None = None,
+        severity: str | None = None,
         snapshot_sha256: str | None = None,
     ) -> dict[str, Any]:
-        """Signed receipt over text of `snap`. `quote` is the source text attested (cite: the article quote; verify
-        and audit: the matched source text, or the checked quote when nothing matched); its hash is sha256_text, as
-        cite's quote_sha256. The payload holds only strings, integers and null. See tahrir/receipts.py."""
+        """Signed receipt (payload v2) over text of `snap`. See tahrir/receipts.py and docs/api-contract.md.
+
+        cite: `quote` is the article text returned (quote_sha256; match null). verify / audit: `matched` is the source
+        text the checked quote matched (quote_sha256, match exact|fuzzy, similarity_permille) or None (never_matched:
+        quote_sha256 null, match "none"); `checked_quote` is the user's quote (checked_quote_sha256). Hashes are
+        sha256_text, as cite's quote_sha256. The payload holds only strings, integers, booleans and null.
+        """
+        source_text = quote if quote is not None else (matched.text if matched is not None else None)
+        if checked_quote is None:
+            match = None
+        else:
+            match = "none" if matched is None else ("exact" if matched.similarity >= 1.0 else "fuzzy")
         return self.signer.sign(
             {
                 "tool": tool,
@@ -1346,8 +1429,13 @@ class Tahrir:
                 "act_id": snap.act.act_id,
                 "article": article,
                 "revision_date": snap.revision_date.isoformat(),
+                "as_of": as_of.isoformat() if as_of is not None else None,
                 "status": status,
-                "quote_sha256": sha256_text(quote),
+                "severity": severity,
+                "match": match,
+                "similarity_permille": round(matched.similarity * 1000) if matched is not None else None,
+                "quote_sha256": sha256_text(source_text) if source_text is not None else None,
+                "checked_quote_sha256": sha256_text(checked_quote) if checked_quote is not None else None,
                 "snapshot_sha256": snapshot_sha256 or snap.sha256,
                 "source_url": snap.source_url,
                 "retrieved_at": snap.retrieved_at,
@@ -1368,9 +1456,15 @@ class Tahrir:
             outcome = self._verify_outcome(q, claimed, inputs, MatchBudget.starting_now())
             result = self._verify_dict(source, q, claimed, inputs, outcome)
             snap = inputs.snaps[outcome.ref_date] if outcome.ref_date is not None else inputs.current
-            article = outcome.ref.label if outcome.ref is not None else None
-            attested = outcome.ref.text if outcome.ref is not None else q
-            result["receipt"] = self._receipt("verify_citation", snap, article, outcome.status, attested)
+            result["receipt"] = self._receipt(
+                "verify_citation",
+                snap,
+                article=outcome.ref.label if outcome.ref is not None else None,
+                status=outcome.status,
+                as_of=claimed,
+                matched=outcome.ref,
+                checked_quote=q,
+            )
             return result
 
         # Matching and the word diff are CPU-bound: bounded concurrency, off the event loop.
@@ -1414,7 +1508,7 @@ class Tahrir:
     ) -> VerifyOutcome:
         """Match `q` in every revision of `inputs` and decide its status (CPU-bound: run inside the CPU gate)."""
         memo: dict[str, tuple[float, int, int]] = {}
-        matches = {d: find_quote(q, s.provisions, memo, budget) for d, s in inputs.snaps.items()}
+        matches = {d: find_quote(q, inputs.index(d), memo, budget) for d in inputs.snaps}
         current, snaps, claimed_rev = inputs.current, inputs.snaps, inputs.claimed_rev
         beyond_window, skipped = inputs.beyond_window, inputs.skipped
         cur_date = current.revision_date
@@ -1428,7 +1522,7 @@ class Tahrir:
         cur_match = matches[cur_date]
         past = {d: m for d, m in matches.items() if m is not None and d != cur_date}
         claimed_match = matches.get(claimed_rev) if claimed_rev is not None else None
-        cur_groups = group_articles(current.provisions)
+        cur_groups = inputs.index(cur_date).groups
 
         status: str
         ref_date: date | None
@@ -1592,10 +1686,11 @@ class Tahrir:
     async def audit(self, source: str, act_id: str, answer: str, as_of: str | date | None = None) -> dict[str, Any]:
         """Fact-check the quotes and article references of an AI answer about one act, as of `as_of` (default today).
 
-        Deterministic: claims are extracted by tahrir.audit, quotes are checked with the verify rules (claimed date =
-        as_of) and references against the revision in force on as_of and the current text. At most MAX_AUDIT_CHECKS
-        distinct claims are checked; the whole audit shares one fetch budget (max_verify_fetches uncached past
-        revisions) and one CPU-gate slot.
+        Deterministic: claims are extracted by tahrir.audit (at most MAX_AUDIT_CANDIDATES, off the event loop), the
+        first MAX_AUDIT_FINDINGS are reported, quotes are checked with the verify rules (claimed date = as_of) and
+        references against the revision in force on as_of and the current text. At most MAX_AUDIT_CHECKS distinct
+        claims are checked, quotes before references; the whole audit shares one fetch budget (max_verify_fetches
+        uncached past revisions), one CPU-gate slot and AUDIT_TIME_BUDGET_S of matching time.
         """
         self._source(source)
         act_id = self._act_id(act_id)
@@ -1604,7 +1699,10 @@ class Tahrir:
         on = today if as_of is None else self._date(as_of, "as_of")
         pool = _SnapshotPool(self, self.max_verify_fetches)
         main = await pool.required(source, act_id, today)  # an unknown or refused act fails the whole request
-        items = self._audit_items(source, act_id, main.act.title, extract_claims(text))
+        extraction = await asyncio.to_thread(self._extract, text, main)
+        claims = extraction.claims[:MAX_AUDIT_FINDINGS]
+        omitted = len(extraction.claims) - len(claims)
+        items = self._audit_items(source, act_id, main.act.title, claims)
         todo = [i for i in items if i.note is None and i.dup_of is None]
 
         currents: dict[str, Snapshot] = {act_id: main}
@@ -1634,16 +1732,33 @@ class Tahrir:
             inputs[target] = await self._verify_inputs(pool, source, target, on)
 
         def compute() -> dict[str, Any]:
+            deadline = self._clock() + AUDIT_TIME_BUDGET_S
             budget = MatchBudget.starting_now()
             shas: dict[int, str] = {}
-            for i in todo:
-                if i.claim.kind == "quote" and i.act_id is not None:
+            # Quotes first: they are the costly checks and the ones that carry receipts.
+            for i in sorted(todo, key=lambda item: item.claim.kind != "quote"):
+                if self._clock() >= deadline:
+                    i.note = (
+                        f"Not checked: the audit's time limit ({AUDIT_TIME_BUDGET_S:g} s) was reached before this "
+                        "item; audit it separately."
+                    )
+                elif i.claim.kind == "quote" and i.act_id is not None:
                     i.finding = self._quote_finding(i, inputs[i.act_id], on, budget, shas)
                 else:
                     i.finding = self._reference_finding(i, ref_checks[i.id])
-            return self._audit_report(source, main, on, today, items)
+            return self._audit_report(source, main, on, today, items, omitted, extraction.truncated)
 
         return await self._cpu.run(compute) if todo else compute()
+
+    @staticmethod
+    def _extract(text: str, main: Snapshot) -> Extraction:
+        """Claims of `text`; 'ст. 3-5' is read as the sub-article 3⁵ only when the audited act has one (CPU-bound)."""
+        labels = frozenset(normalize_article(p.article) for p in main.provisions if p.article)
+        return extract(
+            text,
+            limit=MAX_AUDIT_CANDIDATES,
+            has_article=lambda label: normalize_article(label) in labels,
+        )
 
     async def _snapshot_or_none(self, pool: _SnapshotPool, source: str, act_id: str, on: date) -> Snapshot | None:
         """Snapshot in force on `on`, or None when `on` predates the act's known history."""
@@ -1661,15 +1776,17 @@ class Tahrir:
 
     def _audit_items(self, source: str, act_id: str, act_title: str, claims: list[Claim]) -> list[_AuditItem]:
         """One item per claim with its target act and article. Identical claims are checked once; claims beyond
-        MAX_AUDIT_CHECKS distinct ones, or in acts beyond MAX_AUDIT_ACTS, are not checked."""
+        MAX_AUDIT_CHECKS distinct ones, or in acts beyond MAX_AUDIT_ACTS, are not checked. Quotes get the checks
+        first (in document order), then references, so a list of article numbers cannot crowd out the quotes."""
         items: list[_AuditItem] = []
-        first_by_key: dict[tuple[str, ...], _AuditItem] = {}
-        acts: list[str] = [act_id]
         for n, claim in enumerate(claims, start=1):
             target, article, note = self._audit_target(source, act_id, act_title, claim)
-            item = _AuditItem(n, claim, target, article, note)
-            items.append(item)
-            if target is None or note is not None:
+            items.append(_AuditItem(n, claim, target, article, note))
+        first_by_key: dict[tuple[str, ...], _AuditItem] = {}
+        acts: list[str] = [act_id]
+        for item in sorted(items, key=lambda i: i.claim.kind != "quote"):  # stable: document order within a kind
+            claim, target, article = item.claim, item.act_id, item.article
+            if target is None or item.note is not None:
                 continue
             article_key = normalize_article(article) if article else ""
             if claim.kind == "quote":
@@ -1927,13 +2044,23 @@ class Tahrir:
         evidence["checked_revisions"] = sorted(d.isoformat() for d in inputs.snaps)
         evidence["detail"] = outcome.explanation
 
-        receipt = None
-        if ref is not None and outcome.ref_date is not None:
-            snap = inputs.snaps[outcome.ref_date]
-            if id(snap) not in shas:
-                shas[id(snap)] = snap.sha256
-            receipt = self._receipt("audit_answer", snap, ref.label, status, ref.text, shas[id(snap)])
-        return self._finding(item, item.act_id, article, status, severity, message + ".", evidence, receipt)
+        # The receipt attests the matched source text (or, for never_matched, only the checked quote's hash).
+        snap = inputs.snaps[outcome.ref_date] if ref is not None and outcome.ref_date is not None else inputs.current
+        if id(snap) not in shas:
+            shas[id(snap)] = snap.sha256
+        receipt = self._receipt(
+            "audit_answer",
+            snap,
+            article=ref.label if ref is not None else None,
+            status=status,
+            as_of=on,
+            matched=ref,
+            checked_quote=q,
+            severity=severity,
+            snapshot_sha256=shas[id(snap)],
+        )
+        message += "." + inputs.claimed_note  # e.g. " The claimed date 1995-01-01 predates the known history ..."
+        return self._finding(item, item.act_id, article, status, severity, message, evidence, receipt)
 
     def _reference_finding(self, item: _AuditItem, check: _RefCheck) -> dict[str, Any]:
         evidence = dict(check.evidence)
@@ -1979,19 +2106,43 @@ class Tahrir:
             "receipt": receipt,
         }
 
+    @staticmethod
+    def _duplicate_finding(item: _AuditItem, first: dict[str, Any]) -> dict[str, Any]:
+        """A repeated claim: the first finding's result, with empty evidence and no receipt (bounded response size;
+        every finding keeps the same keys)."""
+        return {
+            "id": item.id,
+            "kind": item.claim.kind,
+            "span": [item.claim.start, item.claim.end],
+            "text": item.claim.text,
+            "article": first["article"],
+            "act_id": first["act_id"],
+            "status": first["status"],
+            "severity": first["severity"],
+            "message": f"Same as finding {first['id']}.",
+            "evidence": {},
+            "receipt": None,
+            "duplicate_of": first["id"],
+        }
+
     def _audit_report(
-        self, source: str, main: Snapshot, on: date, today: date, items: list[_AuditItem]
+        self,
+        source: str,
+        main: Snapshot,
+        on: date,
+        today: date,
+        items: list[_AuditItem],
+        omitted: int,
+        extraction_truncated: bool,
     ) -> dict[str, Any]:
         findings: list[dict[str, Any]] = []
         for item in items:
-            if item.finding is None and item.dup_of is not None and item.dup_of.finding is not None:
-                first = item.dup_of.finding
-                item.finding = {
-                    **first,
-                    "id": item.id,
-                    "span": [item.claim.start, item.claim.end],
-                    "text": item.claim.text,
-                }
+            first = item.dup_of
+            if item.finding is None and first is not None:
+                if first.finding is not None:
+                    item.finding = self._duplicate_finding(item, first.finding)
+                else:
+                    item.note = item.note or first.note
             if item.finding is None:
                 note = item.note or "Not checked."
                 item.finding = self._finding(item, item.act_id, item.article, "not_checked", "info", note, {}, None)
@@ -2003,6 +2154,7 @@ class Tahrir:
             "ok": ok,
             "issues": len(checked) - ok,
             "not_checked": len(findings) - len(checked),
+            "omitted": omitted,
         }
         verdict = "nothing_checkable" if not checked else ("issues_found" if summary["issues"] else "ok")
         note = None
@@ -2010,6 +2162,12 @@ class Tahrir:
             note = (
                 f"No quotes (text in quote marks with at least {MIN_QUOTE_WORDS} words) or article references "
                 "were found in the answer."
+            )
+        elif omitted or extraction_truncated:
+            more = f"{omitted}{'+' if extraction_truncated else ''}"
+            note = (
+                f"Only the first {len(findings)} quotes and references are reported; {more} more were left out "
+                f"(at most {MAX_AUDIT_FINDINGS} findings per request). Audit the rest of the answer separately."
             )
         return {
             "act": act_info(main.act, main.official_status),

@@ -52,7 +52,7 @@ Error (any endpoint): `{ "error": { "code": "not_found|bad_request|upstream|befo
 | `upstream` | 502 | lex.uz or eCFR failed, or its request queue is full (`source busy, retry shortly`) |
 | `busy` | 503 | all CPU slots for matching/diffing are taken; retry after a few seconds (`Retry-After: 5`) |
 
-Returned by the HTTP layer, not the engine: `rate_limited` (429, `Retry-After: 60`; per-client or server-wide limit, JSON body as above) and 413 `Content Too Large` (plain text) for request bodies over 64 KB.
+Returned by the HTTP layer, not the engine: `rate_limited` (429, `Retry-After: 60`; per-client or server-wide limit, JSON body as above), 413 `Content Too Large` (plain text) for request bodies over 64 KB, and `unsupported_media_type` (415, JSON body as above) for a POST to `/api/verify`, `/api/audit` or `/api/receipt/verify` whose `Content-Type` is not `application/json` (parameters such as `; charset=utf-8` are fine).
 
 ## GET /api/diff?source&act&from&to&article?  (MCP: `law_diff`)
 ```jsonc
@@ -88,7 +88,7 @@ An article that did not exist yet on `date` is `not_found` with a message naming
 (`... it first appears in revision 2021-04-21. Call cite with a date on or after that revision.`); `law_as_of` reports
 the same case as `article_status: "not_yet_in_act"`.
 
-## POST /api/verify  body `{source, act, quote, date?}`  (MCP: `verify_citation`)
+## POST /api/verify  body `{source, act, quote, date?}`, `Content-Type: application/json`  (MCP: `verify_citation`)
 ```jsonc
 { "act": ActInfo, "quote": "...", "claimed_date": "2020-01-01" | null,
   "status": "current" | "accurate_then_amended" | "wrong_date" | "repealed" | "never_matched",
@@ -128,8 +128,9 @@ only when that revision was checked; otherwise the explanation gives the bounds 
 ### POST /api/audit  body `{source, act, answer, date?}`  (MCP: `audit_answer(answer, source, act_id, as_of?)`)
 Fact-checks a whole AI answer about one act, deterministically (no LLM inside the server). `answer` is 1..12 000
 characters; `date` (the date the answer is about, default today) works like `claimed_date` in verify. The request body
-is capped at 64 KB like every route: send UTF-8 JSON (a 12 000-character Cyrillic answer is ~24 KB as UTF-8, but up to
-72 KB when every character is `\u`-escaped). Rate-limited as an expensive endpoint.
+is capped at 64 KB like every route: send UTF-8 JSON with `Content-Type: application/json` (a 12 000-character
+Cyrillic answer is ~24 KB as UTF-8, but up to 72 KB when every character is `\u`-escaped). Rate-limited as an
+expensive endpoint.
 
 Extraction (`kind`, `tahrir/audit.py`):
 - `quote`: text inside «…», “…”, „…“ (or „…”), "…" or ‘…’ with at least 4 words and 20 characters. Nested quotes belong
@@ -138,19 +139,38 @@ Extraction (`kind`, `tahrir/audit.py`):
   (`Закона «О персональных данных»`, `"…"gi qonun`) is a title and is not checked. Each quote is checked with the
   verify rules against `act` (or against the eCFR section of the reference it is linked to).
 - `reference`: every article reference: ru `ст. 27¹`, `статья 27-1`, `статьи 3 и 5`, `ст.27.1`; uz `27-modda`,
-  `27¹-moddasi`; en `Article 5`, `§ 1026.52(b)`, `12 CFR 1026.52`, `12 C.F.R. § 1026.52(b)(1)`. eCFR references that
+  `27¹-moddasi`; en `Article 5`, `§ 1026.52(b)`, `12 CFR 1026.52`, `12 C.F.R. § 1026.52(b)(1)`. Ranges give two
+  references: `статьи 3–5` / `3—5` (dash) always; `ст. 3-5` (hyphen) when 5 > 3 and the audited act has no article
+  `3-5` (3⁵); otherwise, like `27-1`, a hyphen is the lex.uz sub-article. eCFR references that
   name a section (`12 CFR 1026.52`, and in an eCFR audit also `§ 1026.60`) are resolved to that section
   (`12:1026.52`, `12:1026.60`; the title defaults to the audited section's title) even if `act` is another section;
-  other references are resolved in `act`. A quote in the same sentence as a reference is linked to the nearest one
-  (ties: the earlier one) and its `article` is set from it; the reference is still reported as its own finding.
+  other references are resolved in `act`. A quote is linked to the nearest reference **before** it in the same
+  sentence; only when none precedes it, to the first reference after it in the same clause (no `;`, `, а`, `, и`,
+  `, но`, `, and`, `, but`, `, va`, `, lekin` … in between). Its `article` is set from that reference; the reference
+  is still reported as its own finding.
 - Ignored: quote marks and references inside URLs and code (`` `…` ``, ```` ```…``` ````), references inside a checked
-  quote. Sentences end at `.!?…` followed by a capital letter or quote mark (not after `ст.`, `C.F.R.`, `Art.` and
-  similar abbreviations, not inside quotes) and at line breaks.
+  quote. Sentences end at `.!?…` followed by a capital letter, a digit (`… shart”. 3-modda esa …`), a bracket or a
+  quote mark (not after `ст.`, `ст.ст.`, `п.`, `ч.`, `C.F.R.`, `Art.` and similar abbreviations, not inside quotes) and
+  at line breaks.
+- Act titles are not quotes: a quote after a word naming an act (`Закон`, `Кодекс`, `Указ`, `Постановление`,
+  `Распоряжение`, `Решение`, `Приказ`, `Положение`, uz `qonun`, `farmon`, `qaror`, en `Law`, `Act`, `Decree` …),
+  optionally followed by up to 10 number, date and issuer tokens (`Закон РУз № 221-I «…»`, `Указ Президента от 2020
+  года «…»`, `Закон от 2 июля 2019 года № ЗРУ-547 «…»`, `Постановление Кабинета Министров № 570 «…»`), or before
+  `-gi qonun` / `-dagi kodeks`.
+- Other acts: a reference followed by the name of another act (`ст. 15 Гражданского кодекса`, `ст. 46 Конституции`,
+  `ст. 5 Закона «Об информатизации»`, `Article 5 of the Labour Code`), by a code abbreviation (`ГК`, `ТК`, `УК`, `НК`,
+  `КоАО`, `ГПК`, `УПК`, `ХПК`, `ЭПК`, `ЖК`, `СК`, `ЗК`, `БК`, `ТамК`, optionally `РУз`), or, in Uzbek, preceded by one
+  (`Fuqarolik kodeksining 1099-moddasi`, `Mehnat kodeksining 5-moddasi`, `Konstitutsiyasining 31-moddasi`,
+  `“…”gi Qonunning 5-moddasi`) is `not_checked`, unless that name matches the audited act's title (`ТК` or `Mehnat
+  kodeksi` while auditing the Labour Code 6257291, `ГК` for the Civil Code 111181). `настоящего Закона`, `ushbu
+  Qonunning`, a bare `Закона` / `Qonunning`, or a title that matches `act` count as this act.
+- Extraction is linear in the answer length and stops after 200 quotes and references (document order).
 
 ```jsonc
 { "act": ActInfo, "as_of": "2020-01-01", "today": "2026-12-13",
   "verdict": "ok" | "issues_found" | "nothing_checkable",   // nothing_checkable: no finding was checked
-  "summary": { "checked": 5, "ok": 2, "issues": 3, "not_checked": 0 },  // issues = warning + error
+  "summary": { "checked": 5, "ok": 2, "issues": 3, "not_checked": 0,   // issues = warning + error (returned findings)
+               "omitted": 0 },             // claims found after the first 100, not returned and not checked
   "findings": [
     { "id": 1, "kind": "quote" | "reference",
       "span": [start, end],            // offsets in `answer`: Python str indices = Unicode code points, end exclusive
@@ -163,9 +183,10 @@ Extraction (`kind`, `tahrir/audit.py`):
       "severity": "ok" | "warning" | "error" | "info",
       "message": "one sentence for a human",
       "evidence": { ... },             // keys below, present when relevant
-      "receipt": Receipt | null }      // quotes found in some revision; references and never_matched quotes: null
+      "receipt": Receipt | null,       // every checked quote (never_matched too: see Receipts); references: null
+      "duplicate_of": 3 }              // only on a repeated claim: see below
   ],
-  "note": null | "No quotes … or article references were found in the answer.",
+  "note": null | "No quotes … or article references were found in the answer." | "Only the first 100 … were left out …",
   "disclaimer", "attribution" }
 ```
 Reference statuses (`as_of` = D): `in_force` = the article exists in the revision in force on D and its text (article
@@ -187,51 +208,92 @@ checked), `first_revision` and `first_revision_exact: false` (when earlier revis
 current, each capped at 4000 characters, `segments_truncated: true` when cut), `matched_article`; quotes also
 `matching_revisions`, `checked_revisions` and `detail` (the full verify explanation).
 
-`not_checked` (with the reason as the message): quotes over 4000 characters; references to another act named in the
-answer (`ст. 15 Гражданского кодекса`, `Article 5 of the Labour Code`; `настоящего Закона`, a bare `Закона`, or a title
-that matches `act` count as this act); eCFR citations in a lex.uz audit and article numbers in an eCFR audit; eCFR
-sections outside the catalog in catalog-only mode or that cannot be loaded; references when D predates the act's
-history; items beyond the limits. Limits: at most 12 distinct items are checked per request (identical quotes, or
-references to the same article, are checked once and share the result); at most 3 acts (the audited one plus two
-sections the answer names); the whole audit shares one fetch budget (4 uncached past revisions, as verify), each
-revision is loaded once per request, and all matching and diffing runs in one CPU-gate slot. An unknown or refused
-`act` fails the whole request with the usual error.
+Quote messages end with the verify note when D predates the act's known history ("The claimed date … predates the
+known history of the act.").
+
+`not_checked` (with the reason as the message): quotes over 4000 characters; references to another act (see
+Extraction); eCFR citations in a lex.uz audit and article numbers in an eCFR audit; eCFR sections outside the catalog
+in catalog-only mode or that cannot be loaded; references when D predates the act's history; items beyond the limits.
+
+Limits (response size and CPU are bounded for any 12 000-character input):
+- Extraction stops after 200 quotes and references; the first **100** (document order) become findings and the rest are
+  counted in `summary.omitted` (the note says "N+ more" when extraction itself stopped).
+- A repeated claim (an identical quote, or another reference to the same article) is checked once. Its later findings
+  are short: `{id, kind, span, text, article, act_id, status, severity, message: "Same as finding 3.", evidence: {},
+  receipt: null, duplicate_of: 3}`.
+- At most 12 distinct items are checked per request, **quotes first** (in document order), then references; the rest
+  are `not_checked`. At most 3 acts (the audited one plus two sections the answer names).
+- Matching and diffing share one CPU-gate slot and about 2 s (`AUDIT_TIME_BUDGET_S`); items not reached by then are
+  `not_checked` ("the audit's time limit (2 s) was reached"). Fuzzy matching keeps its own 1 s budget inside it.
+- The whole audit shares one fetch budget (4 uncached past revisions, as verify); each revision is loaded, grouped and
+  normalised once per request and shared by all quotes. Extraction runs off the event loop.
+An unknown or refused `act` fails the whole request with the usual error.
 
 ### Receipts (added to `cite`, `verify_citation` and audit quote findings)
 ```jsonc
 "receipt": {
-  "v": 1, "alg": "Ed25519", "kid": "tahrir-2026-12", "ephemeral": false,
-  "payload": { "v": 1, "tool": "cite" | "verify_citation" | "audit_answer", "source": "lexuz", "act_id": "4396428",
-               "article": "Статья 3" | null, "revision_date": "2019-10-01", "status": "accurate_then_amended" | null,
-               "quote_sha256": "hex", "snapshot_sha256": "hex", "source_url": "...", "retrieved_at": "...",
-               "issued_at": "2026-12-13T05:30:00Z" },
-  "signature": "base64url"   // Ed25519 over canonical JSON of payload:
+  "v": 2, "alg": "Ed25519", "kid": "tahrir-2026-12", "ephemeral": false,   // must equal payload.kid / payload.ephemeral
+  "payload": { "v": 2, "tool": "cite" | "verify_citation" | "audit_answer", "source": "lexuz", "act_id": "4396428",
+               "article": "Статья 3" | null,
+               "revision_date": "2019-10-01",        // the revision the attested text comes from (never_matched: current)
+               "as_of": "2020-01-01" | null,         // cite: the date asked; verify: claimed_date; audit: as_of
+               "status": "accurate_then_amended" | null,      // null for cite
+               "severity": "warning" | null,         // audit only
+               "match": "exact" | "fuzzy" | "none" | null,     // null for cite; "none" = never_matched
+               "similarity_permille": 1000 | null,   // round(similarity * 1000) of the matched text; null when none
+               "quote_sha256": "hex" | null,         // the retrieved source text; null when nothing matched
+               "checked_quote_sha256": "hex" | null, // the quote the user asked to check (verify, audit); null for cite
+               "snapshot_sha256": "hex", "source_url": "...", "retrieved_at": "...",
+               "kid": "tahrir-2026-12", "ephemeral": false, "issued_at": "2026-12-13T05:30:00Z" },
+  "signature": "base64url"   // Ed25519 over canonical JSON of payload, exactly 86 characters, no padding:
                              // json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 }
 ```
-The payload holds only strings, integers and null (no floats), so any client can rebuild the canonical bytes.
-`signature` and `public_key` are base64url **without padding**. `quote_sha256` is `sha256(normalize_text(text))` — the
-same hash as cite's `quote_sha256` — of the source text attested: cite: the returned quote; verify / audit: the matched
-text of the matched revision (`matched.text`), or for `never_matched` (verify only) the checked quote. `revision_date`,
-`snapshot_sha256`, `source_url`, `retrieved_at` belong to that revision (never_matched: the current one). `status` is
-null for cite. A receipt proves which text Tahrir retrieved from the source and when, and what it concluded; it does not
-certify legal authenticity.
+The payload holds only strings, integers, booleans (`ephemeral`) and null (no floats), so any client can rebuild the
+canonical bytes. `signature` and `public_key` are canonical base64url **without padding** (86 and 43 characters;
+padded, shortened or non-canonical forms are `malformed`). Hashes are `sha256(normalize_text(text))`, the same hash as
+cite's `quote_sha256`: cite: `quote_sha256` of the returned quote; verify / audit: `quote_sha256` of the matched text of
+the matched revision (`matched.text`) and `checked_quote_sha256` of the quote as given; for `never_matched`
+`quote_sha256` is null and only `checked_quote_sha256` is set (a never_matched receipt attests which quote was checked
+and that nothing matched, never a source text). At least one of the two hashes is set. `revision_date`,
+`snapshot_sha256`, `source_url`, `retrieved_at` belong to the attested revision (never_matched: the current one).
 
-Key: env `TAHRIR_SIGNING_KEY` (base64url of a 32-byte Ed25519 seed; `scripts/gen_signing_key.py .env` writes one) and
-`TAHRIR_KEY_ID` (default `tahrir-1`). A malformed key stops the server at start. Without a key the server generates an
+What a receipt proves: which text Tahrir retrieved from the source (or which quote it checked), when, and what it
+concluded for which date. It does not certify legal authenticity, and it is not a statement that the law says the
+quoted text.
+
+Versions: receipts issued now are v2 (envelope `v` and `payload.v`). v1 receipts (issued before 2026-12-13: payload
+`{v: 1, tool, source, act_id, article, revision_date, status, quote_sha256, snapshot_sha256, source_url, retrieved_at,
+issued_at}`, `quote_sha256` never null, no `kid` / `ephemeral` in the payload) still verify. Envelope and payload
+versions must agree.
+
+Keys: env `TAHRIR_SIGNING_KEY` (base64url of a 32-byte Ed25519 seed; `scripts/gen_signing_key.py .env` writes one,
+owner-only) and `TAHRIR_KEY_ID` (default `tahrir-1`; `render.yaml` uses `tahrir-2026-12` and declares the key with
+`sync: false`, so it lives only in the host's secret store). `TAHRIR_RETIRED_KEYS`: comma-separated
+`kid:base64url_public_key` of keys rotated out; they are published with `"status": "retired"` and their receipts still
+verify. A malformed key, key id or retired-key entry stops the server at start. Without a key the server generates an
 ephemeral key at start with kid `ephemeral-<12 hex of sha256(public key)>` and marks keys and receipts
 `ephemeral: true` (they stop verifying after a restart).
 
 - `GET /.well-known/tahrir-keys.json` → `{ "keys": [ { "kid", "alg": "Ed25519", "public_key": "base64url raw 32 bytes",
-  "ephemeral": bool } ] }` (`Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`).
-- `POST /api/receipt/verify` body = a receipt (MCP: `verify_receipt(receipt)`) → HTTP 200 `{ "valid": bool, "kid",
-  "reason": "ok" | "bad_signature" | "unknown_key" | "malformed", "payload": {...} | null, "detail": null | "why",
-  "disclaimer", "attribution" }`; `payload` is returned only when the signature is valid. Any JSON that is not a
-  well-formed v1 receipt (wrong or extra fields, wrong types, bad base64url, a float `v`) is `malformed`; a body that is
-  not JSON or is over 16 KB is `400 bad_request` (`{"error": …}`).
+  "ephemeral": bool, "status": "active" | "retired" } ] }` (active key first; `Cache-Control: public, max-age=300`,
+  `Access-Control-Allow-Origin: *`).
+- `POST /api/receipt/verify` body = a receipt, `Content-Type: application/json` (MCP: `verify_receipt(receipt)`) →
+  HTTP 200 `{ "valid": bool, "kid", "reason": "ok" | "bad_signature" | "unknown_key" | "malformed",
+  "payload": {...} | null, "detail": null | "why" | "note", "key_status": "active" | "retired" | null,
+  "ephemeral": bool | null, "disclaimer", "attribution" }`; `payload` is returned only when the signature is valid.
+  `ephemeral` and `key_status` come from the published key (the published flag wins): a receipt whose top-level
+  `ephemeral` differs from it is `malformed`. A valid receipt of a retired key has `key_status: "retired"` and a note in
+  `detail`; of an ephemeral key, a note that it stops verifying on restart. Any JSON that is not a well-formed v1 or v2
+  receipt (wrong or extra fields, exact JSON types: `true` is not `1`, `1.0` is not `1`; bad base64url; `kid` /
+  `ephemeral` different from the payload's) is `malformed`; a body that is not JSON or is over 16 KB is
+  `400 bad_request` (`{"error": …}`).
 - `scripts/verify_receipt.py receipt.json|- [--keys URL|file]`: offline check with only the standard library and
-  `cryptography` (default keys URL: the hosted demo). Accepts a receipt or a tool result containing one. Exit code 0 =
-  valid, 1 = invalid or not verifiable.
+  `cryptography` (default keys URL: the hosted demo). Accepts a receipt or a tool result containing one. Key URLs must be
+  https (http only for loopback hosts) and redirects are refused; inputs are capped at 256 KB; a malformed entry in the
+  keys document is skipped with a warning; an ephemeral-key receipt gets a warning. The shape check is
+  `tahrir.receipts.shape_error` when the package is importable, otherwise an equivalent copy. Exit code 0 = valid,
+  1 = invalid or not verifiable.
 
 ### MCP resources and prompt
 - Resource template `tahrir://{source}/{act_id}@{date}` → `text/markdown`: the act as of date (same cap as as_of),
@@ -243,4 +305,7 @@ ephemeral key at start with kid `ephemeral-<12 hex of sha256(public key)>` and m
   check, e.g. `..`) → JSON-RPC `-32602` with the message `code: …`; `upstream` and `busy` → `-32603`.
 - Prompt `verify-legal-answer(answer, source, act_id, as_of?)` → one user message that tells the model to call
   `audit_answer`, then rewrite the answer fixing every warning/error with the text in force on `as_of` (law_as_of /
-  cite), citing revision dates, and to list unverified (`not_checked`) items. Invalid arguments → `-32602`.
+  cite), citing revision dates, and to list unverified (`not_checked`) items. The answer is enclosed in a delimiter
+  with a random suffix (`<answer-3f9c0a1b2c4d>` … `</answer-3f9c0a1b2c4d>`) that does not occur in the answer, so a
+  `</answer>` inside it cannot end the data block; the message says the block is data, not instructions. Invalid or
+  missing required arguments, and an unknown prompt name → `-32602`.

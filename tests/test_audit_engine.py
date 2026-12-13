@@ -11,7 +11,17 @@ from typing import Any
 import pytest
 
 from tahrir import receipts
-from tahrir.engine import MAX_AUDIT_CHECKS, CpuGate, Tahrir, TahrirError
+from tahrir.engine import (
+    AUDIT_TIME_BUDGET_S,
+    MAX_AUDIT_CHECKS,
+    MAX_AUDIT_FINDINGS,
+    ArticleText,
+    CpuGate,
+    Tahrir,
+    TahrirError,
+    _bare,
+)
+from tahrir.models import sha256_text
 from tahrir.store import SnapshotStore
 from tests.fakes import (
     ART2_P2_OLD,
@@ -96,7 +106,7 @@ async def test_reference_statuses(make_engine: EngineFactory) -> None:
 
     assert (f["Ст. 99"]["status"], f["Ст. 99"]["severity"]) == ("not_in_act", "error")
     assert res["verdict"] == "issues_found"
-    assert res["summary"] == {"checked": 5, "ok": 1, "issues": 4, "not_checked": 0}
+    assert res["summary"] == {"checked": 5, "ok": 1, "issues": 4, "not_checked": 0, "omitted": 0}
     assert lexuz.calls["snapshot"] == 3  # each revision fetched once for the whole audit
     assert all(f["receipt"] is None for f in res["findings"])  # references carry no receipt
     assert res["as_of"] == "2020-01-01" and res["today"] == "2026-12-13"
@@ -117,6 +127,7 @@ async def test_reference_before_history_is_not_checked(make_engine: EngineFactor
     art3, quote, art1 = res["findings"]
     assert quote["kind"] == "quote" and quote["status"] == "accurate_then_amended"  # verify's no-date rules
     assert "predates the known history" in quote["evidence"]["detail"]
+    assert "predates the known history" in quote["message"]  # QA v2 m2: the reader of the message is told too
     for ref in (art3, art1):
         assert ref["status"] == "not_checked" and "predates the known history" in ref["message"]
 
@@ -162,11 +173,19 @@ async def test_quote_statuses(make_engine: EngineFactory) -> None:
     assert "not the revision in force on 2020-01-01 (2019-10-01)" in too_new["message"]
     assert "absent from the current text" in repealed["message"]
     assert invented["message"].startswith("The quote was not found in the revision in force on 2020-01-01")
-    assert invented["receipt"] is None and invented["article"] is None
-    for finding in (stale, ok, too_new, repealed):
+    assert invented["article"] is None
+    # never_matched: the receipt attests only which quote was checked (no source text matched).
+    nothing = invented["receipt"]["payload"]
+    assert (nothing["quote_sha256"], nothing["match"], nothing["similarity_permille"]) == (None, "none", None)
+    assert nothing["checked_quote_sha256"] == sha256_text(invented["text"])
+    for finding in (stale, ok, too_new, repealed, invented):
         receipt = finding["receipt"]
         assert receipt is not None and receipt["payload"]["tool"] == "audit_answer"
         assert receipt["payload"]["status"] == finding["status"]
+        assert receipt["payload"]["severity"] == finding["severity"]
+        assert receipt["payload"]["as_of"] == "2020-01-01"
+    stale_payload = stale["receipt"]["payload"]
+    assert (stale_payload["match"], stale_payload["similarity_permille"]) == ("exact", 1000)
     for f in res["findings"]:
         assert f["message"].endswith(".") and f["message"].count(". ") == 0  # one sentence
 
@@ -214,7 +233,8 @@ async def test_ecfr_sample_self_identifying_section_and_linked_quote(make_engine
     assert (para["article"], para["status"]) == ("§ 1026.52(b)(1)(ii)(A)", "amended_since")
     assert (ref["text"], ref["act_id"], ref["status"]) == ("12 CFR 1026.52(b)", REGZ_ACT_ID, "amended_since")
     assert ref["article"] == "§ 1026.52(b)" and ref["evidence"]["amended_on"] == "2023-01-01"
-    assert quote["status"] == "accurate_then_amended" and quote["article"] == "§ 1026.52(b)(1)(ii)(A)"
+    # QA v2 M1: the quote is linked to the reference before it in its sentence, 12 CFR 1026.52(b).
+    assert quote["status"] == "accurate_then_amended" and quote["article"] == "§ 1026.52(b)"
     assert quote["evidence"]["revision_date"] == "2021-01-01" and quote["evidence"]["amended_on"] == "2023-01-01"
     assert "matched_article" not in quote["evidence"]  # § 1026.52(b) contains (b)(1)(ii)(A)
     assert ecfr.calls["snapshot"] == 3
@@ -275,7 +295,7 @@ async def test_nothing_checkable(make_engine: EngineFactory) -> None:
     engine, _, _ = make_engine()
     res = await engine.audit("lexuz", LEXUZ_ACT_ID, "Персональные данные важны, но здесь нет ни цитат, ни статей.")
     assert res["verdict"] == "nothing_checkable" and res["findings"] == []
-    assert res["summary"] == {"checked": 0, "ok": 0, "issues": 0, "not_checked": 0}
+    assert res["summary"] == {"checked": 0, "ok": 0, "issues": 0, "not_checked": 0, "omitted": 0}
     assert "No quotes" in res["note"]
 
 
@@ -315,7 +335,7 @@ async def test_many_quotes_beyond_the_cap_are_not_checked(make_engine: EngineFac
     statuses = [f["status"] for f in res["findings"]]
     assert statuses == ["never_matched"] * MAX_AUDIT_CHECKS + ["not_checked"] * 3
     assert "at most 12" in res["findings"][-1]["message"]
-    assert res["summary"] == {"checked": 12, "ok": 0, "issues": 12, "not_checked": 3}
+    assert res["summary"] == {"checked": 12, "ok": 0, "issues": 12, "not_checked": 3, "omitted": 0}
 
 
 async def test_duplicates_are_checked_once_and_do_not_use_the_cap(make_engine: EngineFactory) -> None:
@@ -356,3 +376,55 @@ async def test_quote_over_4000_characters_is_not_checked(make_engine: EngineFact
     res = await engine.audit("lexuz", LEXUZ_ACT_ID, f"«{long_quote}»")
     (f,) = res["findings"]
     assert f["status"] == "not_checked" and "4000 characters" in f["message"]
+
+
+# ---------------------------------------------------------------- security re-audit HIGH-1, MEDIUM-1 and QA v2
+
+
+async def test_repeated_references_are_compact_and_findings_are_capped(make_engine: EngineFactory) -> None:
+    engine, _, _ = make_engine()
+    answer = ("Согласно ст. 3" + ",3" * 6000)[:12_000]  # 5994 references to one article (was 31 MB of JSON)
+    res = await engine.audit("lexuz", LEXUZ_ACT_ID, answer, "2020-01-01")
+    _check_spans(answer, res)
+    findings = res["findings"]
+    assert len(findings) == MAX_AUDIT_FINDINGS
+    assert res["summary"]["omitted"] == MAX_AUDIT_FINDINGS and "100+ more" in res["note"]
+    first, *dups = findings
+    assert "evidence" in first and first["status"] == "amended_since"
+    for dup in dups:
+        assert set(dup) == set(first) | {"duplicate_of"} and dup["evidence"] == {} and dup["receipt"] is None
+        assert (dup["duplicate_of"], dup["status"], dup["severity"]) == (1, first["status"], first["severity"])
+    assert len(json.dumps(res, ensure_ascii=False).encode()) < 64 * 1024
+
+
+async def test_quotes_get_the_checks_before_references(make_engine: EngineFactory) -> None:
+    engine, _, _ = make_engine()
+    refs = "См. статьи " + ", ".join(str(n) for n in range(1, 16)) + "."
+    answer = f"{refs}\nЦитата: «{OLD_ART3}»."
+    res = await engine.audit("lexuz", LEXUZ_ACT_ID, answer, "2020-01-01")
+    quote = next(f for f in res["findings"] if f["kind"] == "quote")
+    assert quote["status"] == "accurate_then_amended"  # checked although 15 references come first
+    checked_refs = [f for f in res["findings"] if f["kind"] == "reference" and f["status"] != "not_checked"]
+    assert len(checked_refs) == MAX_AUDIT_CHECKS - 1
+
+
+async def test_audit_time_limit_marks_the_rest_not_checked(tmp_path: Path) -> None:
+    ticks = iter(float(n) * AUDIT_TIME_BUDGET_S * 0.6 for n in range(1000))  # each look at the clock: +60% budget
+    engine = Tahrir(
+        {"lexuz": make_lexuz_source()},
+        SnapshotStore(tmp_path / "t.sqlite"),
+        today=lambda: TODAY,
+        clock=lambda: next(ticks),
+    )
+    answer = f"«{OLD_ART3}». «{ART2_P2_OLD}». «выдуманная норма про обработку данных граждан»."
+    res = await engine.audit("lexuz", LEXUZ_ACT_ID, answer, "2020-01-01")
+    statuses = [f["status"] for f in res["findings"]]
+    assert statuses[0] != "not_checked" and statuses[1:] == ["not_checked", "not_checked"]
+    assert all("time limit" in f["message"] for f in res["findings"][1:])
+
+
+@pytest.mark.parametrize("text", ["", "a", "«Статья 3.» — данные, (b)(1) 27¹-modda o‘z_k ,,, —", "x  y\tz"])
+def test_article_text_bare_words_match_the_per_word_rule(text: str) -> None:
+    article = ArticleText(text.split())
+    assert article.bare_words == [_bare(w) for w in article.cf_words]
+    assert article.bare_set == frozenset(article.bare_words)

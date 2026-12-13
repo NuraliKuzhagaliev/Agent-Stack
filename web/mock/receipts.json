@@ -1,44 +1,56 @@
 {
  "verify_outdated.json": {
-  "v": 1,
+  "v": 2,
   "alg": "Ed25519",
   "kid": "tahrir-offline-demo",
   "ephemeral": false,
   "payload": {
-   "v": 1,
+   "v": 2,
    "tool": "verify_citation",
    "source": "lexuz",
    "act_id": "4396428",
    "article": "Статья 3",
    "revision_date": "2019-10-01",
    "status": "accurate_then_amended",
+   "severity": "warning",
+   "as_of": null,
+   "match": "exact",
+   "similarity_permille": 1000,
    "quote_sha256": "0c45191745479cfe5b4e55cfa32ea09c9a7083a649808b3e58000d4d57546022",
    "snapshot_sha256": "22e60b5da9aa4543fd675070b95d63fa49d88d234f711ccddd81ffccc5bafdf6",
    "source_url": "https://lex.uz/ru/docs/4396428?ONDATE=01.10.2019%2000",
    "retrieved_at": "2026-12-12T22:22:50Z",
+   "kid": "tahrir-offline-demo",
+   "ephemeral": false,
    "issued_at": "2026-12-13T00:53:08Z"
   },
-  "signature": "7mnFE40ekyqBZ94SYtqW1ScCxXzDHovMSslqK1QdDOZvo7fjuqFQ1PhdmuDpR1DKXzQcCtfsItWeDODJRXr7AQ"
+  "signature": "GdQiMIMZiMfN-Qcnz64T1jBOosIU66E-cc6mmV8V5Y5wRqQ0f8zDm6SekqwZqKDEc7E0FS_aMd4evSKZLBa3Dw"
  },
  "verify_current.json": {
-  "v": 1,
+  "v": 2,
   "alg": "Ed25519",
   "kid": "tahrir-offline-demo",
   "ephemeral": false,
   "payload": {
-   "v": 1,
+   "v": 2,
    "tool": "verify_citation",
    "source": "lexuz",
    "act_id": "4396428",
    "article": "Статья 27¹",
    "revision_date": "2026-09-12",
    "status": "current",
+   "severity": "ok",
+   "as_of": null,
+   "match": "exact",
+   "similarity_permille": 1000,
    "quote_sha256": "514dfaba3d13aed94c019459a3558715e2782c14dad1c77d0f778bdd9a594fe2",
    "snapshot_sha256": "2f018f22884f8c6791cb6403b54fd45396a87ea5d6e3da4bbbbb2bf04c9b5591",
    "source_url": "https://lex.uz/ru/docs/4396428?ONDATE=12.09.2026%2002",
    "retrieved_at": "2026-12-12T22:22:50Z",
+   "kid": "tahrir-offline-demo",
+   "ephemeral": false,
    "issued_at": "2026-12-13T00:53:08Z"
   },
-  "signature": "WCBiMbHsyeH8httF4pt17Z5XtsYgHZ3fOJRmt5EBeRqv4kc2A1T3xm3llfMv1i5E2fDcAwdQFTQLp8Sj4AycAQ"
+  "signature": "FIgo0e1rc5HlHgqls4-8gAnuvJZ5qscKx1UjSZB-Jhy3SomUJR88yVP7RJGxH3vpUDGhAn5-OH4e9ukKpb79BQ"
  }
 }

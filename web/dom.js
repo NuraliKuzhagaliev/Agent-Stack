@@ -148,17 +148,29 @@ const ERROR_TITLES = {
   network: "Connection problem",
   not_deployed: "Not available on this server yet",
   too_large: "Answer too long",
+  payload_too_large: "Answer too long",
+  unsupported_media_type: "Request format not accepted",
+  unsupported_content_type: "Request format not accepted",
+  invalid_json: "Request format not accepted",
+  timeout: "The check took too long",
+  time_limit: "The check took too long",
+  busy: "The server is busy",
+  rate_limited: "Too many requests for now",
 };
+
+/** Fallback when the server sends a code this page does not know yet. */
+const STATUS_TITLES = { 413: "Answer too long", 415: "Request format not accepted", 429: "Too many requests for now", 503: "The server is busy", 504: "The check took too long" };
 
 export function errorState(err, onRetry, extraActions = []) {
   const code = err instanceof ApiError ? err.code : "error";
+  const status = err instanceof ApiError && err.status ? err.status : 0;
   return h(
     "div",
     { class: "state state-error fade-in", role: "alert" },
     h("div", { class: "state-icon" }, icon("alert")),
-    h("p", { class: "state-title" }, ERROR_TITLES[code] ?? "Something went wrong"),
+    h("p", { class: "state-title" }, ERROR_TITLES[code] ?? STATUS_TITLES[status] ?? "Something went wrong"),
     h("p", { class: "state-text" }, err?.message || "The request failed."),
-    h("p", { class: "state-code" }, `error.code: ${code}`),
+    h("p", { class: "state-code" }, `error.code: ${code}${status ? ` · HTTP ${status}` : ""}`),
     (onRetry || extraActions.length > 0) &&
       h(
         "div",

@@ -31,3 +31,12 @@ services:
       # MCP DNS-rebinding protection: the service hostname.
       - key: TAHRIR_ALLOWED_HOSTS
         value: tahrir-mcp.onrender.com
+      # Receipt signing key: a secret, set in the Render dashboard (never in this file). Generate it locally with
+      # `python scripts/gen_signing_key.py <file>` and paste the TAHRIR_SIGNING_KEY value; without it the server signs
+      # with an ephemeral key whose receipts stop verifying after each restart or deploy.
+      - key: TAHRIR_SIGNING_KEY
+        sync: false
+      - key: TAHRIR_KEY_ID
+        value: tahrir-2026-12
+      # After a key rotation, add TAHRIR_RETIRED_KEYS in the dashboard: the old key as "kid:public_key"
+      # (comma-separated), so receipts it signed keep verifying; it is published with "status": "retired".

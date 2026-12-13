@@ -383,10 +383,20 @@ async function auditGeneric(actInfo, answer, asOf, revs) {
   const items = extract(answer);
   const lex = actInfo.source === "lexuz" && actInfo.act_id === "4396428";
   const findings = [];
+  const firstOf = new Map(); // repeated claim -> first finding (v2: later copies are compact duplicate rows)
+  let distinct = 0;
   for (const [i, x] of items.entries()) {
-    const f = { id: i + 1, kind: x.kind, span: [cpOffset(answer, x.start), cpOffset(answer, x.end)], text: x.text, article: null, act_id: actInfo.act_id, evidence: {}, receipt: null };
+    const span = [cpOffset(answer, x.start), cpOffset(answer, x.end)];
+    const claim = `${x.kind}:${normalizeText(x.text).toLowerCase()}`;
+    const first = firstOf.get(claim);
+    if (first) {
+      findings.push({ id: i + 1, span, text: x.text, status: first.status, severity: first.severity, duplicate_of: first.id });
+      continue;
+    }
+    const f = { id: i + 1, kind: x.kind, span, text: x.text, article: null, act_id: actInfo.act_id, evidence: {}, receipt: null };
+    firstOf.set(claim, f);
     let r;
-    if (i >= MAX_CHECKED) r = { status: "not_checked", message: `Not checked: at most ${MAX_CHECKED} findings are checked per request.` };
+    if (distinct++ >= MAX_CHECKED) r = { status: "not_checked", message: `Not checked: at most ${MAX_CHECKED} distinct claims are checked per request.` };
     else if (!lex) r = { status: "not_checked", message: "The offline demo data has no text of this act; connect the live API to check it." };
     else r = x.kind === "quote" ? await checkLexQuote(x.text, asOf) : await checkLexReference(x.label, asOf, revs);
     Object.assign(f, r);

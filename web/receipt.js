@@ -35,14 +35,42 @@ function tamper(payload) {
 
 const isoStamp = (s) => (s && /^\d{4}-\d{2}-\d{2}T/.test(s) ? `${formatDate(s.slice(0, 10))}, ${s.slice(11, 19)} UTC` : s ?? "—");
 
-function fieldRow(term, value, { changed, mono } = {}) {
+/** Hosts a receipt's source_url may link to. Anything else (other hosts, http:, javascript:, data:) is shown as text. */
+const SOURCE_HOSTS = new Set(["lex.uz", "www.ecfr.gov"]);
+export function safeSourceUrl(value) {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" && SOURCE_HOSTS.has(u.hostname) && !u.username && !u.password && !u.port ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+const MATCH_WORDS = { exact: "Exact", fuzzy: "Fuzzy", none: "No match" };
+
+/** "Exact · 100%", "Fuzzy · 94.2%", "No match · best 67.9%" (similarity_permille is an integer 0..1000). */
+function matchText(p) {
+  const n = Number.isInteger(p.similarity_permille) ? Math.min(1000, Math.max(0, p.similarity_permille)) : null;
+  const pct = n === null ? null : `${(n / 10).toLocaleString("en", { maximumFractionDigits: 1 })}%`;
+  const word = MATCH_WORDS[p.match] ?? (p.match ? String(p.match) : null);
+  if (!word) return pct ?? "—";
+  if (!pct) return word;
+  return `${word} · ${p.match === "none" ? "best " : ""}${pct}`;
+}
+
+const SEV_TONE = { ok: "success", warning: "warning", error: "danger", info: "neutral" };
+
+function fieldRow(term, value, { changed, mono, wide } = {}) {
   return h(
     "div",
-    { class: `rc-row${changed ? " is-tampered" : ""}` },
+    { class: `rc-row${changed ? " is-tampered" : ""}${wide ? " is-wide" : ""}` },
     h("dt", {}, term),
     h("dd", { class: mono ? "mono" : null }, value, changed && h("span", { class: "rc-edited" }, icon("pen"), "edited")),
   );
 }
+
+const has = (p, k) => Object.prototype.hasOwnProperty.call(p, k);
 
 function payloadList(p, t) {
   const changed = (k) => t?.field === k;
@@ -51,27 +79,39 @@ function payloadList(p, t) {
     return [h("del", { class: "seg-del" }, h("span", { class: "sr-only" }, "[was: "), fmt(t.before), h("span", { class: "sr-only" }, "]")), " ", h("ins", { class: "seg-ins" }, h("span", { class: "sr-only" }, "[now: "), fmt(t.after), h("span", { class: "sr-only" }, "]"))];
   };
   const q = t ? t.payload : p;
+  const hash = (v) => h("span", { title: v ?? "" }, shortHash(v) || "—");
+  // v2: never_matched receipts hash the quote that was checked (checked_quote_sha256), not a matched quote.
+  const quoteKey = has(q, "checked_quote_sha256") && !has(q, "quote_sha256") ? "checked_quote_sha256" : "quote_sha256";
+  const href = safeSourceUrl(q.source_url);
+  const sev = q.severity;
   return h(
     "dl",
     { class: "rc-fields" },
     fieldRow("Tool", TOOL_NAMES[q.tool] ?? q.tool ?? "—", { mono: true }),
     fieldRow("Act", `${q.source ?? "?"} · ${q.act_id ?? "?"}`, { mono: true }),
     fieldRow("Article", q.article ?? "—"),
+    has(q, "as_of") && fieldRow("As of", val("as_of", formatDate), { changed: changed("as_of") }),
     fieldRow("Revision", val("revision_date"), { changed: changed("revision_date") }),
     fieldRow("Status", val("status"), { changed: changed("status"), mono: true }),
-    fieldRow("Quote SHA-256", h("span", { title: q.quote_sha256 ?? "" }, shortHash(q.quote_sha256) || "—"), { mono: true }),
-    fieldRow("Snapshot SHA-256", h("span", { title: q.snapshot_sha256 ?? "" }, shortHash(q.snapshot_sha256) || "—"), { mono: true }),
+    has(q, "severity") &&
+      fieldRow("Severity", changed("severity") ? val("severity") : sev ? h("span", { class: `rc-sev tone-${SEV_TONE[sev] ?? "neutral"}` }, String(sev)) : "—", { changed: changed("severity") }),
+    (has(q, "match") || has(q, "similarity_permille")) && fieldRow("Match", matchText(q)),
+    fieldRow(quoteKey === "checked_quote_sha256" ? "Checked quote SHA-256" : "Quote SHA-256", hash(q[quoteKey]), { mono: true }),
+    fieldRow("Snapshot SHA-256", hash(q.snapshot_sha256), { mono: true }),
     fieldRow(
       "Source",
       changed("source_url")
         ? val("source_url")
-        : q.source_url
-          ? h("a", { class: "ext-link", href: q.source_url, target: "_blank", rel: "noopener noreferrer" }, "source page", icon("external"), h("span", { class: "sr-only" }, "(opens in a new tab)"))
-          : "—",
-      { changed: changed("source_url") },
+        : href
+          ? h("a", { class: "ext-link", href, target: "_blank", rel: "noopener noreferrer" }, "source page", icon("external"), h("span", { class: "sr-only" }, "(opens in a new tab)"))
+          : q.source_url
+            ? h("span", { class: "rc-url", title: "Not linked: only https links to lex.uz and www.ecfr.gov open from a receipt." }, String(q.source_url))
+            : "—",
+      { changed: changed("source_url"), mono: !href && Boolean(q.source_url), wide: !href && Boolean(q.source_url) },
     ),
     fieldRow("Retrieved", isoStamp(q.retrieved_at)),
     fieldRow("Issued", isoStamp(q.issued_at)),
+    has(q, "kid") && fieldRow("Signed key id", val("kid"), { mono: true, changed: changed("kid") }),
   );
 }
 
@@ -89,10 +129,13 @@ function verdictLine(where, outcome) {
   );
 }
 
+const withNote = (text, note) => (typeof note === "string" && note.trim() ? `${text} ${note.trim()}` : text);
+
 async function serverCheck(receipt) {
   try {
     const r = await request("receipt/verify", null, receipt);
-    return { state: r.valid ? "valid" : "invalid", text: `reason: ${r.reason}. ${REASONS[r.reason] ?? ""}`.trim(), reason: r.reason };
+    // A retired key still verifies; the server says so in `note`.
+    return { state: r.valid ? "valid" : "invalid", text: withNote(`reason: ${r.reason}. ${REASONS[r.reason] ?? ""}`.trim(), r.note), reason: r.reason };
   } catch (err) {
     if (err instanceof ApiError && err.code === "not_deployed") {
       if (canFallBack()) {
@@ -109,18 +152,50 @@ async function serverCheck(receipt) {
   }
 }
 
+/** The published key list, fetched once per page (a failed fetch is retried next time). */
+let keysPromise = null;
+function publishedKeys() {
+  keysPromise ??= fetchKeys()
+    .then((d) => (Array.isArray(d?.keys) ? d.keys : []))
+    .catch((err) => {
+      keysPromise = null;
+      throw err;
+    });
+  return keysPromise;
+}
+
+/** The key id the receipt was signed with: v2 carries it inside the signed payload. */
+const signedKid = (receipt) => (typeof receipt.payload?.kid === "string" ? receipt.payload.kid : receipt.kid);
+
 async function browserCheck(receipt) {
   let keys;
   try {
-    keys = (await fetchKeys()).keys ?? [];
+    keys = await publishedKeys();
   } catch (err) {
     return { state: "unavailable", text: err.code === "not_deployed" ? "The server does not publish /.well-known/tahrir-keys.json yet." : err.message };
   }
-  const key = keys.find((k) => k.kid === receipt.kid);
-  if (!key) return { state: "invalid", text: `reason: unknown_key. Key "${receipt.kid}" is not in the published key list.` };
+  const kid = signedKid(receipt);
+  if (receipt.payload?.kid !== undefined && receipt.payload.kid !== receipt.kid) {
+    return { state: "invalid", text: `reason: kid_mismatch. The receipt names key "${receipt.kid}" but its signed payload names "${receipt.payload.kid}".` };
+  }
+  const key = keys.find((k) => k.kid === kid);
+  if (!key) return { state: "invalid", text: `reason: unknown_key. Key "${kid}" is not in the published key list.` };
   const ok = await verifyEd25519(key.public_key, receipt.signature, receipt.payload ?? {});
   if (ok === null) return { state: "unavailable", text: "This browser has no Ed25519 in WebCrypto; use the offline script." };
-  return { state: ok ? "valid" : "invalid", text: ok ? `Ed25519 with the published key ${key.kid}.` : "reason: bad_signature. The payload does not match the signature." };
+  const retired = key.status === "retired" ? " The key is retired: it no longer signs new receipts." : "";
+  return { state: ok ? "valid" : "invalid", text: ok ? `Ed25519 with the published key ${key.kid}.${retired}` : "reason: bad_signature. The payload does not match the signature." };
+}
+
+/**
+ * Ephemeral if any signal says so: the signed payload, the published key entry, or the "ephemeral-" kid the server
+ * gives generated keys. The unsigned envelope flag alone can only add the warning, never remove it.
+ */
+function keyFlags(receipt, key) {
+  const kid = String(signedKid(receipt) ?? "");
+  return {
+    ephemeral: receipt.payload?.ephemeral === true || key?.ephemeral === true || kid.startsWith("ephemeral-") || receipt.ephemeral === true,
+    retired: key?.status === "retired",
+  };
 }
 
 /**
@@ -145,7 +220,31 @@ export function receiptChip(receipt, label = "this result") {
     icon("chevron", "icon rc-chevron"),
   );
 
-  const results = h("ul", { class: "rc-results", "aria-live": "polite" });
+  // Not a live region: runVerify announces one summary line.
+  const results = h("ul", { class: "rc-results" });
+  const keyNotes = h("div", { class: "rc-key-notes" });
+  const renderKeyNotes = (key) => {
+    const flags = keyFlags(receipt, key);
+    keyNotes.replaceChildren(
+      ...[
+        flags.ephemeral &&
+          h("p", { class: "rc-warn" }, icon("alert"), h("span", {}, h("strong", {}, "Ephemeral key. "), "The server generated this key at start-up; after a restart the receipt can no longer be verified against its key list.")),
+        flags.retired &&
+          h("p", { class: "rc-warn is-info" }, icon("info"), h("span", {}, h("strong", {}, "Retired key. "), "This key no longer signs new receipts. Receipts it signed earlier still verify against the published list.")),
+      ].filter(Boolean),
+    );
+  };
+  renderKeyNotes(null);
+  let keysChecked = false;
+  const checkKeyStatus = () => {
+    if (keysChecked) return;
+    keysChecked = true;
+    publishedKeys()
+      .then((keys) => renderKeyNotes(keys.find((k) => k.kid === signedKid(receipt)) ?? null))
+      .catch(() => {
+        keysChecked = false; // the key list is optional here; the verify step reports a missing list
+      });
+  };
   const fields = h("div", {});
   const tamperNote = h("p", { class: "rc-tamper-note", hidden: true });
   const current = () => (state.tampered ? { ...receipt, payload: state.tampered.payload } : receipt);
@@ -215,10 +314,9 @@ export function receiptChip(receipt, label = "this result") {
       "div",
       { class: "rc-head" },
       h("p", { class: "rc-title" }, icon("seal", "icon rc-seal"), "Signed receipt"),
-      h("p", { class: "rc-kid" }, h("span", { class: "mono" }, receipt.kid ?? "—"), " · ", receipt.alg ?? "?", " · v", String(receipt.v ?? "?")),
+      h("p", { class: "rc-kid" }, h("span", { class: "mono" }, signedKid(receipt) ?? "—"), " · ", receipt.alg ?? "?", " · v", String(receipt.v ?? "?")),
     ),
-    receipt.ephemeral === true &&
-      h("p", { class: "rc-warn" }, icon("alert"), h("span", {}, h("strong", {}, "Ephemeral key. "), "The server generated this key at start-up; after a restart the receipt can no longer be verified against its key list.")),
+    keyNotes,
     mock && h("p", { class: "rc-note" }, "Offline demo: signed with the public demo key in web/mock/keys.json, not by a Tahrir server."),
     fields,
     h("div", { class: "rc-sig" }, h("span", { class: "rc-sig-label" }, "Signature"), h("code", { class: "rc-sig-value", title: sig }, sig.length > 28 ? `${sig.slice(0, 18)}…${sig.slice(-8)}` : sig)),
@@ -235,6 +333,7 @@ export function receiptChip(receipt, label = "this result") {
     panel.hidden = !state.open;
     chip.setAttribute("aria-expanded", String(state.open));
     chip.setAttribute("aria-label", `Signed receipt for ${label}: ${state.open ? "hide" : "show"} details`);
+    if (state.open) checkKeyStatus();
   });
 
   return h("div", { class: "rc" }, chip, panel);

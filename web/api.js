@@ -83,6 +83,7 @@ export async function request(endpoint, params = {}, body = undefined) {
 
   let res;
   try {
+    // Every POST is JSON with an explicit Content-Type: the server answers 415 to anything else.
     res = await fetch(url, body === undefined
       ? { headers: { Accept: "application/json" } }
       : { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
@@ -102,6 +103,9 @@ export async function request(endpoint, params = {}, body = undefined) {
   if (data?.error) throw new ApiError(data.error.code ?? "error", data.error.message ?? "Request failed.", res.status, retryAfterOf(res));
   if (V2.has(endpoint) && MISSING.has(res.status)) throw notDeployed(`/api/${endpoint}`, res.status);
   if (res.status === 413) throw new ApiError("too_large", "The request body is over the server's 64 KB limit. Send a shorter answer.", 413);
+  if (res.status === 415) {
+    throw new ApiError("unsupported_media_type", "The server accepts only JSON request bodies (Content-Type: application/json). Reload the page; if this persists, the page and the server are out of step.", 415);
+  }
   if (res.status === 404 && mode === "auto") {
     switchToMock();
     return requestMock(endpoint, params, body);

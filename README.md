@@ -28,7 +28,7 @@ a sha256 of the text and a source URL that reproduces it.
 | `cite` | verbatim article quote + citation + quote and snapshot hashes + signed receipt |
 | `verify_citation` | `current` · `accurate_then_amended` · `wrong_date` · `repealed` · `never_matched`, with the checked and matching revisions, a diff to today's text and a signed receipt |
 | `audit_answer` | every quote and article reference in an AI answer, each with a status as of a date, a character span, a severity and a one-sentence message |
-| `verify_receipt` | checks a receipt from `cite`, `verify_citation` or `audit_answer` against the server's public key |
+| `verify_receipt` | checks a receipt from `cite`, `verify_citation` or `audit_answer` against the server's published keys (active and retired) |
 
 All tools are read-only (`readOnlyHint`), return the full result as structured content and as compact JSON
 text (size-capped), and carry a disclaimer and attribution. Clients that read structured content can set
@@ -41,28 +41,34 @@ date, citing revision dates.
 
 ## Answer audit
 
-`audit_answer` (REST: `POST /api/audit`) takes a whole answer of up to 12 000 characters, the act it is about and the
+`audit_answer` (REST: `POST /api/audit`, body sent as `Content-Type: application/json`) takes a whole answer of up to 12 000 characters, the act it is about and the
 date it is about. Without an LLM it extracts:
 
 - quotes in «…», “…”, „…“, "…" or ‘…’ (at least 4 words and 20 characters), checked with the `verify_citation` rules
   for that date;
-- article references: `ст. 27¹`, `статья 27-1`, `27-modda`, `Article 5`, `§ 1026.52(b)`, `12 CFR 1026.52`, reported as
-  `in_force`, `amended_since`, `not_yet_in_act` or `not_in_act` as of that date. `12 CFR …` citations are checked
-  against the section they name.
+- article references: `ст. 27¹`, `статья 27-1`, `статьи 3–5` (two references), `27-modda`, `Article 5`,
+  `§ 1026.52(b)`, `12 CFR 1026.52`, reported as `in_force`, `amended_since`, `not_yet_in_act` or `not_in_act` as of
+  that date. `12 CFR …` citations are checked against the section they name.
 
-A quote in the same sentence as a reference is checked against that article; if it matches a different article, the
-finding says so. Spans are code-point offsets into the answer, for highlighting. At most 12 distinct items are checked
-per request; one audit fetches at most 4 uncached past revisions and uses one CPU slot. References to other acts
-(`ст. 15 Гражданского кодекса`) and items over the limits are returned as `not_checked`. Extraction is pattern-based:
-unusual citation styles are missed, and an act title in quote marks right after "Закон"/"Law" is skipped on purpose.
+A quote is checked against the article referenced before it in the same sentence (or, if none, right after it in the
+same clause); if it matches a different article, the finding says so. Spans are code-point offsets into the answer, for
+highlighting. Limits per request: extraction stops after 200 quotes and references, the first 100 are returned
+(`summary.omitted` counts the rest; a repeated claim is a short finding with `duplicate_of`), at most 12 distinct items
+are checked (quotes first) within about 2 s of matching, at most 4 uncached past revisions are fetched, and one CPU
+slot is used. References to other acts (`ст. 15 Гражданского кодекса`, `ст. 5 ГК РУз`, `Fuqarolik kodeksining
+1099-moddasi`; the audited code itself counts as this act) and items over the limits are returned as `not_checked`.
+Extraction is pattern-based: unusual citation styles are missed, and an act title in quote marks after "Закон" /
+"Указ" / "Law" (also with a number or date in between, `Закон РУз № 221-I «…»`) is skipped on purpose.
 
 ## Signed receipts
 
 `cite`, `verify_citation` and quotes in `audit_answer` carry a receipt: an Ed25519 signature over the act, article,
-revision date, status, a sha256 of the attested source text, the snapshot sha256, the source URL and the retrieval
-and issue times. It proves what Tahrir retrieved and concluded, and when; it does not certify that the text is legally
-authentic. Public keys are at `/.well-known/tahrir-keys.json`; check a receipt with `verify_receipt`,
-`POST /api/receipt/verify`, or offline:
+revision date, the date asked about (`as_of`), status (and severity in an audit), how the quote matched (`exact`,
+`fuzzy` with `similarity_permille`, or `none`), a sha256 of the retrieved source text and of the checked quote, the
+snapshot sha256, the source URL, the retrieval and issue times, and the key id. It proves which text Tahrir retrieved
+(or, when nothing matched, which quote it checked), when, and what it concluded for which date; it does not certify
+that the text is legally authentic. Public keys are at `/.well-known/tahrir-keys.json`; check a receipt with
+`verify_receipt`, `POST /api/receipt/verify`, or offline (https key URLs only, no redirects):
 
 ```bash
 python scripts/verify_receipt.py receipt.json --keys https://tahrir-mcp.onrender.com/.well-known/tahrir-keys.json
@@ -70,7 +76,9 @@ python scripts/gen_signing_key.py .env    # self-hosting: writes TAHRIR_SIGNING_
 ```
 
 Without `TAHRIR_SIGNING_KEY` the server signs with an ephemeral key (`ephemeral: true`); its receipts stop verifying
-after a restart.
+after a restart. In production keep the key in the host's secret store (Render: `TAHRIR_SIGNING_KEY` is declared with
+`sync: false` in `render.yaml`, set it in the dashboard). After a rotation list the old key in `TAHRIR_RETIRED_KEYS`
+(`kid:public_key`, comma-separated): it is published with `"status": "retired"` and its receipts keep verifying.
 
 ## Quick start
 

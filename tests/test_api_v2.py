@@ -118,7 +118,15 @@ async def test_well_known_keys(http: httpx.AsyncClient, signer: receipts.Signer)
     r = await http.get("/.well-known/tahrir-keys.json")
     assert r.status_code == 200
     assert r.json() == {
-        "keys": [{"kid": "t-1", "alg": "Ed25519", "public_key": signer.public_key_b64, "ephemeral": False}]
+        "keys": [
+            {
+                "kid": "t-1",
+                "alg": "Ed25519",
+                "public_key": signer.public_key_b64,
+                "ephemeral": False,
+                "status": "active",
+            }
+        ]
     }
     assert r.headers["access-control-allow-origin"] == "*" and "max-age" in r.headers["cache-control"]
 
@@ -145,3 +153,44 @@ async def test_receipt_verify_rejects_bad_json_and_big_bodies(http: httpx.AsyncC
     for body in (b"{not json", b"[" * 10_000 + b"]" * 10_000 + b"x", b'{"a": "' + b"x" * 17_000 + b'"}'):
         r = await _post(http, "/api/receipt/verify", body)
         assert r.status_code == 400 and r.json()["error"]["code"] == "bad_request"
+
+
+@pytest.mark.parametrize("path", ["/api/verify", "/api/audit", "/api/receipt/verify"])
+@pytest.mark.parametrize(
+    "content_type", [None, "text/plain", "application/x-www-form-urlencoded", "multipart/form-data"]
+)
+async def test_post_routes_require_json_content_type(
+    http: httpx.AsyncClient, path: str, content_type: str | None
+) -> None:
+    headers = {} if content_type is None else {"content-type": content_type}
+    r = await http.post(path, content=b'{"source": "lexuz"}', headers=headers)
+    assert r.status_code == 415 and r.json()["error"]["code"] == "unsupported_media_type"
+
+
+async def test_json_content_type_with_charset_is_accepted(http: httpx.AsyncClient) -> None:
+    body = json.dumps({"source": "lexuz", "act": LEXUZ_ACT_ID, "answer": ANSWER}).encode()
+    r = await http.post("/api/audit", content=body, headers={"content-type": "Application/JSON; charset=utf-8"})
+    assert r.status_code == 200
+
+
+async def test_retired_keys_are_published_and_verified(
+    http: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, signer: receipts.Signer
+) -> None:
+    old = receipts.load_signer({"TAHRIR_SIGNING_KEY": receipts.b64url_encode(bytes(range(32))), "TAHRIR_KEY_ID": "t-0"})
+    monkeypatch.setenv("TAHRIR_RETIRED_KEYS", f"t-0:{old.public_key_b64}")
+    doc = (await http.get("/.well-known/tahrir-keys.json")).json()
+    assert [(k["kid"], k["status"]) for k in doc["keys"]] == [("t-1", "active"), ("t-0", "retired")]
+    fields = {
+        "tool": "cite",
+        "source": "lexuz",
+        "act_id": LEXUZ_ACT_ID,
+        "article": "Статья 3",
+        "revision_date": "2019-10-01",
+        "status": None,
+        "quote_sha256": "a" * 64,
+        "snapshot_sha256": "b" * 64,
+        "source_url": "https://lex.uz/ru/docs/1",
+        "retrieved_at": "2026-12-13T03:30:00Z",
+    }
+    r = (await http.post("/api/receipt/verify", json=old.sign(fields))).json()
+    assert r["valid"] and r["key_status"] == "retired" and "retired" in r["detail"]

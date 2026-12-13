@@ -7,8 +7,10 @@ import time
 import pytest
 
 from tahrir.audit import (
+    MAX_CLAIMS,
     Claim,
     Reference,
+    extract,
     extract_claims,
     extract_quotes,
     extract_references,
@@ -64,7 +66,7 @@ def test_russian_sample_reference_and_linked_quote() -> None:
     assert ref.reference is not None and ref.reference.act_title == "О персональных данных"
 
 
-def test_english_sample_cfr_reference_and_quote_linked_to_nearest_reference() -> None:
+def test_english_sample_cfr_reference_and_quote_linked_to_the_reference_before_it() -> None:
     claims = extract_claims(SAMPLE_EN)
     _assert_spans(SAMPLE_EN, claims)
     ref, quote, para = claims
@@ -73,8 +75,17 @@ def test_english_sample_cfr_reference_and_quote_linked_to_nearest_reference() ->
     assert ref.reference is not None
     assert (ref.reference.cfr_title, ref.reference.section, ref.reference.article) == (12, "1026.52", "§ 1026.52(b)")
     assert (quote.kind, quote.text) == ("quote", "$29 for the first violation")
-    assert quote.reference is not None and quote.reference.article == "§ 1026.52(b)(1)(ii)(A)"  # nearer than (b)
-    assert quote.reference.cfr_title is None and quote.reference.section == "1026.52"
+    # QA v2 M1: a reference before the quote in its sentence wins over a nearer one after it.
+    assert quote.reference is ref.reference
+
+
+def test_quote_links_forward_only_within_its_clause() -> None:
+    forward = "Там сказано «оператор обязан уведомить субъекта данных» — это ст. 20."
+    (quote, _ref) = extract_claims(forward)
+    assert quote.reference is not None and quote.reference.text == "ст. 20"
+    for joiner in (", а ", ", и ", "; ", ", but "):
+        answer = f"Там сказано «оператор обязан уведомить субъекта данных»{joiner}ст. 20 о другом."
+        assert extract_claims(answer)[0].reference is None, joiner
 
 
 # ---------------------------------------------------------------- references
@@ -309,3 +320,128 @@ def test_pathological_input_is_linear() -> None:
 def test_reference_dataclass_is_hashable_and_frozen() -> None:
     ref = Reference(0, 5, "ст. 3", "3", "article")
     assert hash(ref) == hash(Reference(0, 5, "ст. 3", "3", "article"))
+
+
+# ---------------------------------------------------------------- security re-audit (HIGH-1, HIGH-2) and QA v2
+
+
+def _best_time(func: object, repeat: int = 3) -> float:
+    best = float("inf")
+    for _ in range(repeat):
+        started = time.perf_counter()
+        func()  # type: ignore[operator]
+        best = min(best, time.perf_counter() - started)
+    return best
+
+
+ADVERSARIAL = {
+    "uz whitespace": lambda n: "1" + " " * n + "x",
+    "ru whitespace": lambda n: "ст." + " " * n + "x",
+    "list whitespace": lambda n: "ст. 1" + " " * n + ", 1",
+    "list tail": lambda n: ("ст. " + "3," * n)[:n],
+    "inline code": lambda n: ("`a`" * n)[:n],
+    "urls": lambda n: ("www.a " * n)[:n],
+    "many refs": lambda n: ("ст.3 " * n)[:n],
+    "uz refs with acts": lambda n: ("Mehnat kodeksining 1-moddasi " * n)[:n],
+    "quotes and refs": lambda n: ("«one two three four five six» ст. 3 " * n)[:n],
+    "titles": lambda n: ("Закон от 2 июля 2019 года № ЗРУ-547 «О защите данных граждан» " * n)[:n],
+    "ranges": lambda n: ("ст. 3–5, 7-9 и 11 " * n)[:n],
+}
+
+
+@pytest.mark.parametrize("name", sorted(ADVERSARIAL))
+def test_extraction_is_linear_on_adversarial_input(name: str) -> None:
+    make = ADVERSARIAL[name]
+    small, large = make(3_000), make(12_000)
+    t_small = _best_time(lambda: extract_claims(small, limit=None))
+    t_large = _best_time(lambda: extract_claims(large, limit=None))
+    # Linear: 4x the input costs about 4x the time (quadratic would be 16x). The constant absorbs timer noise.
+    assert t_large < 4 * t_small * 1.5 + 0.03, (name, t_small, t_large)
+    assert _best_time(lambda: extract_claims(large)) < 0.5, name  # with the default cap (measured: < 25 ms)
+
+
+def test_extraction_stops_at_the_cap() -> None:
+    answer = ("Согласно ст. 3" + ",3" * 6000)[:12_000]
+    result = extract(answer)
+    assert len(result.claims) == MAX_CLAIMS and result.truncated
+    assert [c.reference.article for c in result.claims if c.reference] == ["3"] * MAX_CLAIMS
+    assert extract("Статья 3 и статья 5.") == extract("Статья 3 и статья 5.", limit=None)
+    assert not extract("Статья 3 и статья 5.").truncated
+
+
+def test_capped_extraction_is_a_prefix_of_the_full_one() -> None:
+    unit = "См. ст. 1 и «цитата ст. 2 ст. 3 ст. 4 ст. 5 закона» затем ст. 6. "
+    answer = unit * 60
+    full = extract_claims(answer, limit=None)
+    for limit in (1, 7, 50, 100):
+        assert extract_claims(answer, limit=limit) == full[:limit], limit
+
+
+@pytest.mark.parametrize(
+    ("text", "labels"),
+    [
+        ("См. ст. 3-5 Закона.", ["3", "5"]),
+        ("статьи 3–5 действуют", ["3", "5"]),
+        ("ст. 3—5", ["3", "5"]),
+        ("статьи 1, 3-5 и 7", ["1", "3", "5", "7"]),
+        ("статья 27-1 действует", ["27-1"]),  # second number smaller: lex.uz sub-article 27¹
+        ("3–5-moddalar", ["3", "5"]),
+    ],
+)
+def test_ranges_are_two_references(text: str, labels: list[str]) -> None:
+    claims = extract_claims(text)
+    assert [c.reference.article for c in claims if c.reference] == labels
+    for c in claims:
+        assert text[c.start : c.end] == c.text
+
+
+def test_hyphen_pair_is_a_sub_article_when_the_act_has_one() -> None:
+    (ref,) = extract_claims("ст. 3-5 действует", has_article=lambda label: label == "3-5")
+    assert ref.reference is not None and ref.reference.article == "3-5"
+
+
+def test_sentence_starts_with_a_digit_but_not_after_abbreviations() -> None:
+    answer = "Это первое. 3-modda esa boshqa. Также ст.ст. 20 и п. 2 ч. 1 ст. 25 действуют."
+    starts = sentence_starts(answer, [])
+    assert [answer[s : s + 7] for s in starts] == ["Это пер", "3-modda", "Также с"]
+
+
+@pytest.mark.parametrize(
+    ("text", "audited", "other"),
+    [
+        ("по ст. 5 ГК РУз", "О персональных данных", "ГК РУз"),
+        ("ст. 141¹ КоАО", "О персональных данных", "КоАО"),
+        ("ст. 20 ТК РУз", "Трудовой кодекс Республики Узбекистан", None),  # the audited act is the Labour Code
+        ("ст. 5 ГК", "Гражданский кодекс Республики Узбекистан (часть первая)", None),
+        ("ст. 5 ГПК", "Гражданский кодекс Республики Узбекистан (часть первая)", "ГПК"),
+        ("Fuqarolik kodeksining 1099-moddasi", "Shaxsga doir maʼlumotlar toʻgʻrisida", "Fuqarolik kodeksining"),
+        ("Mehnat kodeksining 5-moddasi", "Oʻzbekiston Respublikasining Mehnat kodeksi", None),
+        ("Oʻzbekiston Respublikasi Konstitutsiyasining 31-moddasi", "Shaxsga doir maʼlumotlar toʻgʻrisida", "x"),
+        ("Qonunning 27¹-moddasi", "Shaxsga doir maʼlumotlar toʻgʻrisida", None),
+        ("ushbu Qonunning 5-moddasi", "Shaxsga doir maʼlumotlar toʻgʻrisida", None),
+        ("Bundan tashqari Qonunning 5-moddasi", "Shaxsga doir maʼlumotlar toʻgʻrisida", None),
+        ("“Shaxsga doir maʼlumotlar toʻgʻrisida”gi Qonunning 5-moddasi", "Shaxsga doir maʼlumotlar toʻgʻrisida", None),
+        ("“Axborotlashtirish toʻgʻrisida”gi Qonunning 5-moddasi", "Shaxsga doir maʼlumotlar toʻgʻrisida", "x"),
+    ],
+)
+def test_other_codes_by_abbreviation_and_uzbek_name(text: str, audited: str, other: str | None) -> None:
+    (claim,) = extract_claims(text)
+    assert claim.reference is not None
+    found = refers_to_other_act(claim.reference, audited)
+    if other == "x":
+        assert found is not None
+    else:
+        assert found == other
+
+
+def test_title_with_number_or_date_but_not_quoted_law_text() -> None:
+    titles = (
+        "Закон РУз №221-I «О защите прав потребителей» и Распоряжение Президента № Р-5 «О мерах по развитию сферы» "
+        "и Приказ Министерства юстиции от 5 мая 2020 г. «Об утверждении правил ведения реестра»."
+    )
+    assert _quote_texts(titles) == []
+    quoted = (
+        "Закон гласит: «оператор обязан уведомить субъекта данных» и "
+        "Кодекс устанавливает «срок хранения не более года»."
+    )
+    assert _quote_texts(quoted) == ["оператор обязан уведомить субъекта данных", "срок хранения не более года"]

@@ -34,7 +34,111 @@
     "message": "§ 1026.52(b) is in the revision in force on 2021-06-01 (2020-01-01), but its text was amended on 2022-01-01.",
     "evidence": {
      "revision_date": "2020-01-01",
-     "amended_on": "2022-01-01"
+     "amended_on": "2022-01-01",
+     "current_text": "(b) Limitations on penalty fees. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan unless the dollar amount of the fee is consistent with paragraphs (b)(1) and (b)(2) of this section.\n(1) General rule. Except as provided in paragraph (b)(2) of this section, a card issuer may impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan if the dollar amount of the fee is consistent with either paragraph (b)(1)(i) or (b)(1)(ii) of this section.\n(i) Fees based on costs. A card issuer may impose a fee for violating the terms or other requirements of an account if the card issuer has determined that the dollar amount of the fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation. A card issuer must reevaluate this determination at least once every twelve months. If as a result of the reevaluation the card issuer determines that a lower fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation, the card issuer must begin imposing the lower fee within 45 days after completing the reevaluation. If as a result of the reevaluation the card issuer determines that a higher fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation, the card issuer may begin imposing the higher fee after complying with the notice requirements in § 1026.9.\n(ii) Safe harbors. Except as provided in paragraph (b)(1)(ii)(E) of this section, a card issuer may impose a fee for a late payment on an account if the dollar amount of the fee does not exceed $8. A card issuer may impose a fee for other types of violations of the terms or other requirements of an account if the dollar amount of the fee does not exceed, as",
+     "segments": [
+      {
+       "op": "equal",
+       "text": "(b) Limitations on penalty fees. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan unless the dollar amount of the fee is consistent with paragraphs (b)(1) and (b)(2) of this section. (1) General rule. Except as provided in paragraph (b)(2) of this section, a card issuer may impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan if the dollar amount of the fee is consistent with either paragraph (b)(1)(i) or (b)(1)(ii) of this section. (i) Fees based on costs. A card issuer may impose a fee for violating the terms or other requirements of an account if the card issuer has determined that the dollar amount of the fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation. A card issuer must reevaluate this determination at least once every twelve months. If as a result of the reevaluation the card issuer determines that a lower fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation, the card issuer must begin imposing the lower fee within 45 days after completing the reevaluation. If as a result of the reevaluation the card issuer determines that a higher fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation, the card issuer may begin imposing the higher fee after complying with the notice requirements in § 1026.9. (ii) Safe harbors. "
+      },
+      {
+       "op": "insert",
+       "text": "Except as provided in paragraph (b)(1)(ii)(E) of this section, a card issuer may impose a fee for a late payment on an account if the dollar amount of the fee does not exceed $8. "
+      },
+      {
+       "op": "equal",
+       "text": "A card issuer may impose a fee for "
+      },
+      {
+       "op": "delete",
+       "text": "violating"
+      },
+      {
+       "op": "insert",
+       "text": "other types of violations of"
+      },
+      {
+       "op": "equal",
+       "text": " the terms or other requirements of an account if the dollar amount of the fee does not exceed, as applicable: (A) $"
+      },
+      {
+       "op": "delete",
+       "text": "29"
+      },
+      {
+       "op": "insert",
+       "text": "32;"
+      },
+      {
+       "op": "equal",
+       "text": " (B) $"
+      },
+      {
+       "op": "delete",
+       "text": "40"
+      },
+      {
+       "op": "insert",
+       "text": "43"
+      },
+      {
+       "op": "equal",
+       "text": " if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type that occurred during the same billing cycle or one of the next six billing cycles; or (C) Three percent of the delinquent balance on a charge card account that requires payment of outstanding balances in full at the end of each billing cycle if the card issuer has not received the required payment for two or more consecutive billing cycles"
+      },
+      {
+       "op": "insert",
+       "text": ", notwithstanding the limitation on the amount of a late payment fee in paragraph (b)(1)(ii) of this section"
+      },
+      {
+       "op": "equal",
+       "text": ". (D) The amounts in paragraphs (b)(1)(ii)(A) and ("
+      },
+      {
+       "op": "delete",
+       "text": "b)(1)(ii)("
+      },
+      {
+       "op": "equal",
+       "text": "B) of this section will be adjusted annually by the Bureau to reflect changes in the Consumer Price Index. ("
+      },
+      {
+       "op": "insert",
+       "text": "E) A smaller card issuer, as defined in paragraph (b)(3) of this section, may impose a fee for a late payment on an account if the dollar amount of the fee does not exceed the amount in paragraph (b)(1)(ii)(A) or (B) of this section, as applicable, notwithstanding the limitation on the amount of a late payment fee in this paragraph (b)(1)(ii). ("
+      },
+      {
+       "op": "equal",
+       "text": "2) Prohibited fees"
+      },
+      {
+       "op": "delete",
+       "text": " - ("
+      },
+      {
+       "op": "insert",
+       "text": "-("
+      },
+      {
+       "op": "equal",
+       "text": "i) Fees that exceed dollar amount associated with violation"
+      },
+      {
+       "op": "delete",
+       "text": " - ("
+      },
+      {
+       "op": "insert",
+       "text": "-("
+      },
+      {
+       "op": "equal",
+       "text": "A) Generally. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan that exceeds the dollar amount associated with the violation. (B) No dollar amount associated with violation. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan when there is no dollar amount associated with the violation. For purposes of paragraph (b)(2)(i) of this section, there is no dollar amount associated with the following violations: (1) Transactions that the card issuer declines to authorize; (2) Account inactivity; and (3) The closure or termination of an account. (ii) Multiple fees based on a"
+      },
+      {
+       "op": "delete",
+       "text": " single event or transaction. A card issuer must not impose more than one fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan based on a single event or transaction. A card issuer may, at its option, comply with this prohibition by imposing no more than one fee for violating the terms or other requirements of an account during a billing cycle."
+      }
+     ],
+     "segments_truncated": true
     },
     "receipt": null
    },
@@ -46,15 +150,56 @@
      81
     ],
     "text": "$29 for the first violation",
-    "article": "§ 1026.52(b)",
+    "article": "§ 1026.52(b)(1)(ii)(A)",
     "act_id": "12:1026.52",
     "status": "never_matched",
     "severity": "error",
-    "message": "Not found in any of the 9 revisions checked (similarity < 0.9). It may be paraphrased or invented; quote the text in force on 2021-06-01 (revision 2020-01-01) instead.",
+    "message": "The quote was not found in the revision in force on 2021-06-01 (2020-01-01), the current text (revision 2024-05-14) or 10 other checked revision(s); 1 older revision(s) were not checked.",
     "evidence": {
-     "revision_date": "2020-01-01"
+     "matching_revisions": [],
+     "checked_revisions": [
+      "2017-04-25",
+      "2018-02-13",
+      "2018-08-27",
+      "2019-01-01",
+      "2019-04-01",
+      "2019-08-01",
+      "2019-12-23",
+      "2020-01-01",
+      "2021-11-02",
+      "2022-01-01",
+      "2024-03-15",
+      "2024-05-14"
+     ],
+     "detail": "Quote not found (similarity < 0.9) in the current revision (2024-05-14), the revision in force on 2021-06-01 (2020-01-01) or 10 other revision(s) checked. 1 older revision(s) were not checked."
     },
-    "receipt": null
+    "receipt": {
+     "v": 2,
+     "alg": "Ed25519",
+     "kid": "tahrir-offline-demo",
+     "ephemeral": false,
+     "payload": {
+      "v": 2,
+      "tool": "audit_answer",
+      "source": "ecfr",
+      "act_id": "12:1026.52",
+      "article": null,
+      "revision_date": "2024-05-14",
+      "status": "never_matched",
+      "severity": "error",
+      "as_of": "2021-06-01",
+      "match": "none",
+      "similarity_permille": 679,
+      "checked_quote_sha256": "5620ad132457d6428fef513737f5ea6deffa8ba3f1c6483dadb26471d46d4dbd",
+      "snapshot_sha256": "12336da6c91c23ede5added849141c20a3511a0155487880bf7d49481d9914fd",
+      "source_url": "https://www.ecfr.gov/on/2024-05-14/title-12/section-1026.52",
+      "retrieved_at": "2026-12-13T01:40:06Z",
+      "kid": "tahrir-offline-demo",
+      "ephemeral": false,
+      "issued_at": "2026-12-13T00:53:08Z"
+     },
+     "signature": "0q4c7LPS7TAvi_RuMpVVBxqdOKr0mD-3wHrpK0bEOYTSJoOqDV3WidQqkflqzJ5hOLxSUmmEIOOArX9or90qAw"
+    }
    },
    {
     "id": 3,

@@ -97,18 +97,36 @@ const revisionLabel = (date) => state.revisions.find((r) => r.date === date)?.la
 /** Public deployment; a page served from another public host (a self-hosted copy) points at its own /mcp. */
 const PUBLIC_MCP = "https://tahrir-mcp.onrender.com/mcp";
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost|.*\.test)$/;
-function mcpEndpoint() {
+
+/**
+ * Endpoints to show. A public https copy points at its own /mcp. A page served by a local server shows both its own
+ * endpoint (http://127.0.0.1:PORT/mcp) and the public one, labelled; the commands use the local one.
+ * Anything else (file:, plain http on a public host) shows the public deployment.
+ */
+function mcpEndpoints() {
   const { protocol, hostname, origin } = window.location;
-  return protocol === "https:" && !LOCAL_HOST.test(hostname) ? `${origin}/mcp` : PUBLIC_MCP;
+  const local = LOCAL_HOST.test(hostname) && (protocol === "http:" || protocol === "https:");
+  if (local) return { primary: `${origin}/mcp`, local: `${origin}/mcp`, hosted: PUBLIC_MCP };
+  if (protocol === "https:") return { primary: `${origin}/mcp`, local: null, hosted: `${origin}/mcp` };
+  return { primary: PUBLIC_MCP, local: null, hosted: PUBLIC_MCP };
 }
 
-const COPY_NAMES = { "mcp-url": "MCP endpoint", "mcp-cmd": "Claude Code command", "mcp-json": "JSON config" };
+const COPY_NAMES = { "mcp-url": "MCP endpoint", "mcp-local-url": "Local MCP endpoint", "mcp-cmd": "Claude Code command", "mcp-json": "JSON config" };
 
 function initHero() {
   // Formats checked against the Claude Code MCP docs: `claude mcp add --transport http <name> <url>` and
   // .mcp.json {"mcpServers": {"<name>": {"type": "http", "url": "<url>"}}}.
-  const url = mcpEndpoint();
-  $("#mcp-url").textContent = url;
+  const ends = mcpEndpoints();
+  const url = ends.primary;
+  $("#mcp-url").textContent = ends.hosted;
+  if (ends.local) {
+    $("#mcp-local-url").textContent = ends.local;
+    $("#mcp-local-field").hidden = false;
+    $("#mcp-url-label").replaceChildren("Hosted ", h("span", { class: "copy-label-note" }, "public"));
+    document.querySelector("[data-copy-target='mcp-url']").setAttribute("aria-label", "Copy hosted MCP endpoint URL");
+    $("#mcp-cmd-note").hidden = false;
+    $("#mcp-json-note").hidden = false;
+  }
   $("#mcp-cmd").textContent = `claude mcp add --transport http tahrir ${url}`;
   $("#mcp-json").textContent = JSON.stringify({ mcpServers: { tahrir: { type: "http", url } } }, null, 2);
   document.querySelectorAll("[data-copy-target]").forEach((btn) => {

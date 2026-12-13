@@ -174,7 +174,7 @@
           </div>
         </form>
 
-        <div class="audit-result" id="audit-result" aria-live="polite" aria-busy="false"></div>
+        <div class="audit-result" id="audit-result" aria-busy="false"></div>
       </div>
     </section>
 
@@ -202,22 +202,29 @@
             <p class="muted small">Remote MCP server, Streamable HTTP transport, no authentication. Add it to any client that speaks MCP over HTTP.</p>
           </div>
           <div class="connect-fields">
+            <div class="copy-field" id="mcp-local-field" hidden>
+              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>Local <span class="copy-label-note">this machine</span></span>
+              <code class="copy-value" id="mcp-local-url">http://127.0.0.1/mcp</code>
+              <button class="copy-btn" type="button" data-copy-target="mcp-local-url" aria-label="Copy local MCP endpoint URL">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
+              </button>
+            </div>
             <div class="copy-field">
-              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>Endpoint</span>
+              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg><span id="mcp-url-label">Endpoint</span></span>
               <code class="copy-value" id="mcp-url">https://tahrir-mcp.onrender.com/mcp</code>
               <button class="copy-btn" type="button" data-copy-target="mcp-url" aria-label="Copy MCP endpoint URL">
                 <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
               </button>
             </div>
             <div class="copy-field">
-              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Claude Code</span>
+              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Claude Code <span class="copy-label-note" id="mcp-cmd-note" hidden>local</span></span>
               <code class="copy-value" id="mcp-cmd">claude mcp add --transport http tahrir https://tahrir-mcp.onrender.com/mcp</code>
               <button class="copy-btn" type="button" data-copy-target="mcp-cmd" aria-label="Copy Claude Code command">
                 <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>
               </button>
             </div>
             <div class="copy-field copy-field-block">
-              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-braces"/></svg>JSON config <span class="copy-label-note">.mcp.json</span></span>
+              <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-braces"/></svg>JSON config <span class="copy-label-note">.mcp.json<span id="mcp-json-note" hidden> · local</span></span></span>
               <pre class="copy-pre"><code id="mcp-json">{"mcpServers":{"tahrir":{"type":"http","url":"https://tahrir-mcp.onrender.com/mcp"}}}</code></pre>
               <button class="copy-btn" type="button" data-copy-target="mcp-json" aria-label="Copy JSON config">
                 <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-btn-text">Copy</span>

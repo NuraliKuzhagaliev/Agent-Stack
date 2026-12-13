@@ -22,3 +22,5 @@ bench/results/*.partial.jsonl
 .claude/
 CLAUDE.md
 PLAN.md
+# temporary UI screenshots
+web/screenshots-tmp/

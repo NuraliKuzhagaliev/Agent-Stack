@@ -1,0 +1,496 @@
+{
+ "a": {
+  "act": {
+   "source": "lexuz",
+   "act_id": "4396428",
+   "title": "О персональных данных",
+   "lang": "ru",
+   "url": "https://lex.uz/ru/docs/4396428",
+   "official_status": "unofficial Russian translation (LexUz)"
+  },
+  "as_of": "2020-01-01",
+  "today": "2026-12-13",
+  "verdict": "issues_found",
+  "summary": {
+   "checked": 5,
+   "ok": 0,
+   "issues": 5,
+   "not_checked": 0
+  },
+  "findings": [
+   {
+    "id": 1,
+    "kind": "reference",
+    "span": [
+     9,
+     16
+    ],
+    "text": "ст. 27¹",
+    "article": "Статья 27¹",
+    "act_id": "4396428",
+    "status": "not_yet_in_act",
+    "severity": "error",
+    "message": "Статья 27¹ did not exist on 2020-01-01: the revision in force then (2019-10-01) does not contain it; it first appears in the revision of 2021-01-15.",
+    "evidence": {
+     "revision_date": "2019-10-01",
+     "current_revision": "2026-09-12",
+     "first_revision": "2021-01-15"
+    },
+    "receipt": null
+   },
+   {
+    "id": 2,
+    "kind": "quote",
+    "span": [
+     59,
+     223
+    ],
+    "text": "обязан обеспечить их сбор, систематизацию и хранение в базах персональных данных на технических средствах, физически размещенных на территории Республики Узбекистан",
+    "article": "Статья 27¹",
+    "act_id": "4396428",
+    "status": "wrong_date",
+    "severity": "error",
+    "message": "The quote matches Статья 27¹ in revision(s) 2021-01-15, 2021-04-21, 2023-11-29, but not the revision in force on 2020-01-01 (2019-10-01).",
+    "evidence": {
+     "revision_date": "2023-11-29",
+     "amended_on": "2026-03-27",
+     "current_text": "Статья 27¹. Особые условия хранения и обработки персональных данных\nПерсональные данные граждан Республики Узбекистан должны храниться при обеспечении основных принципов настоящего Закона.\nОбязательному хранению на территории Республики Узбекистан подлежат следующие персональные данные:\nбиометрические данные физических лиц;\nгенетические данные физических лиц;\nданные физических лиц — пользователей услуг операторов телекоммуникаций, осуществляющих свою деятельность на территории Республики Узбекистан.\nПерсональные данные, не предусмотренные частью второй настоящей статьи, могут храниться и обрабатываться за пределами территории Республики Узбекистан при выполнении одного из следующих условий:\nпризнание иностранного государства государством, обеспечивающим адекватную защиту персональных данных;\nпринятие и соблюдение оператором стандартных договорных условий или обязательных корпоративных правил, отвечающих требованиям, утверждаемым уполномоченным государственным органом;\nсоблюдение оператором международных стандартов в области управления и хранения персональных данных, перечень которых утверждается уполномоченным государственным органом.\nПеречень иностранных государств, обеспечивающих адекватную защиту персональных данных, устанавливается Кабинетом Министров Республики Узбекистан.",
+     "segments": [
+      {
+       "op": "delete",
+       "text": "обязан обеспечить их сбор, систематизацию и хранение в базах персональных данных на технических средствах, физически размещенных"
+      },
+      {
+       "op": "insert",
+       "text": "обеспечении основных принципов настоящего Закона. Обязательному хранению"
+      },
+      {
+       "op": "equal",
+       "text": " на территории Республики Узбекистан"
+      }
+     ],
+     "matching_revisions": [
+      "2021-01-15",
+      "2021-04-21",
+      "2023-11-29"
+     ],
+     "checked_revisions": [
+      "2019-10-01",
+      "2021-01-15",
+      "2021-04-21",
+      "2023-11-29",
+      "2026-03-27",
+      "2026-07-25",
+      "2026-09-12"
+     ],
+     "detail": "Quote matches Статья 27¹ in revision(s) 2021-01-15, 2021-04-21, 2023-11-29, but not in the revision in force on the claimed date 2020-01-01 (2019-10-01). The current text (revision 2026-09-12) differs. The wording was amended on 2026-03-27."
+    },
+    "receipt": {
+     "v": 1,
+     "alg": "Ed25519",
+     "kid": "ephemeral-a58471f08d84",
+     "ephemeral": true,
+     "payload": {
+      "v": 1,
+      "tool": "audit_answer",
+      "source": "lexuz",
+      "act_id": "4396428",
+      "article": "Статья 27¹",
+      "revision_date": "2023-11-29",
+      "status": "wrong_date",
+      "quote_sha256": "ba5150fdd879b6ccfa80091729a13964e9b9850aae8b8f94fca69715327b5f74",
+      "snapshot_sha256": "1aba198576d017d227c58b7824bcd957c5029f7cbc76e1712f17fda5cff1069f",
+      "source_url": "https://lex.uz/ru/docs/4396428?ONDATE=29.11.2023%2001",
+      "retrieved_at": "2026-12-13T01:40:04Z",
+      "issued_at": "2026-12-13T01:42:51Z"
+     },
+     "signature": "Yf1pel7XXvj4TaGU7aWTGKB40Et3PWFl2TBcnuZP1VSp5qrvLOPWBkO5fvjnw0oPfrQJZffLn7MzqR5HxUkyDg"
+    }
+   },
+   {
+    "id": 3,
+    "kind": "reference",
+    "span": [
+     226,
+     234
+    ],
+    "text": "Статья 3",
+    "article": "Статья 3",
+    "act_id": "4396428",
+    "status": "amended_since",
+    "severity": "warning",
+    "message": "Статья 3 is in the revision in force on 2020-01-01 (2019-10-01), but its text was amended on 2026-03-27.",
+    "evidence": {
+     "revision_date": "2019-10-01",
+     "amended_on": "2026-03-27",
+     "current_text": "Статья 3. Сфера применения настоящего Закона\nДействие настоящего Закона распространяется на отношения, возникающие при обработке и защите персональных данных, независимо от применяемых средств обработки, включая информационные технологии.\nДействие настоящего Закона не распространяется на отношения, возникающие при:\nобработке персональных данных физическим лицом в личных и бытовых целях;\nформировании, хранении и использовании документов Национального архивного фонда и других архивных документов, содержащих персональные данные;\nобработке персональных данных, отнесенных к сведениям, составляющим государственные секреты, а также к сведениям, касающимся вопросов обороны и национальной безопасности;\nобработке персональных данных, полученных в ходе оперативно-розыскной, разведывательной и контрразведывательной деятельности, борьбы с преступностью, охраны правопорядка, а также в рамках противодействия легализации доходов, полученных от преступной деятельности.\nНа территории, где Конституционным Законом Республики Узбекистан установлен особый правовой режим, отношения, связанные с обработкой и защитой персональных данных, регулируются правилами, отличными от предусмотренных настоящим Законом.",
+     "segments": [
+      {
+       "op": "equal",
+       "text": "Статья 3. Сфера применения настоящего Закона Действие настоящего Закона распространяется на отношения, возникающие при обработке и защите персональных данных, независимо от применяемых средств обработки, включая информационные технологии. Действие настоящего Закона не распространяется на отношения, возникающие при: обработке персональных данных физическим лицом в личных"
+      },
+      {
+       "op": "delete",
+       "text": ","
+      },
+      {
+       "op": "insert",
+       "text": " и"
+      },
+      {
+       "op": "equal",
+       "text": " бытовых целях"
+      },
+      {
+       "op": "delete",
+       "text": " и не связанной с его профессиональной или коммерческой деятельностью"
+      },
+      {
+       "op": "equal",
+       "text": "; формировании, хранении и использовании документов Национального архивного фонда и других архивных документов, содержащих персональные данные; обработке персональных данных, отнесенных к сведениям, составляющим государственные секреты"
+      },
+      {
+       "op": "insert",
+       "text": ", а также к сведениям, касающимся вопросов обороны и национальной безопасности"
+      },
+      {
+       "op": "equal",
+       "text": "; обработке персональных данных, полученных в ходе оперативно-розыскной, разведывательной и контрразведывательной деятельности, борьбы с преступностью, охраны правопорядка, а также в рамках противодействия легализации доходов, полученных от преступной деятельности."
+      },
+      {
+       "op": "insert",
+       "text": " На территории, где Конституционным Законом Республики Узбекистан установлен особый правовой режим, отношения, связанные с обработкой и защитой персональных данных, регулируются правилами, отличными от предусмотренных настоящим Законом."
+      }
+     ]
+    },
+    "receipt": null
+   },
+   {
+    "id": 4,
+    "kind": "quote",
+    "span": [
+     288,
+     417
+    ],
+    "text": "персональных данных физическим лицом в личных, бытовых целях и не связанной с его профессиональной или коммерческой деятельностью",
+    "article": "Статья 3",
+    "act_id": "4396428",
+    "status": "accurate_then_amended",
+    "severity": "warning",
+    "message": "The quote matches Статья 3 as of 2019-10-01, but its wording was amended on 2026-03-27.",
+    "evidence": {
+     "revision_date": "2019-10-01",
+     "amended_on": "2026-03-27",
+     "current_text": "Статья 3. Сфера применения настоящего Закона\nДействие настоящего Закона распространяется на отношения, возникающие при обработке и защите персональных данных, независимо от применяемых средств обработки, включая информационные технологии.\nДействие настоящего Закона не распространяется на отношения, возникающие при:\nобработке персональных данных физическим лицом в личных и бытовых целях;\nформировании, хранении и использовании документов Национального архивного фонда и других архивных документов, содержащих персональные данные;\nобработке персональных данных, отнесенных к сведениям, составляющим государственные секреты, а также к сведениям, касающимся вопросов обороны и национальной безопасности;\nобработке персональных данных, полученных в ходе оперативно-розыскной, разведывательной и контрразведывательной деятельности, борьбы с преступностью, охраны правопорядка, а также в рамках противодействия легализации доходов, полученных от преступной деятельности.\nНа территории, где Конституционным Законом Республики Узбекистан установлен особый правовой режим, отношения, связанные с обработкой и защитой персональных данных, регулируются правилами, отличными от предусмотренных настоящим Законом.",
+     "segments": [
+      {
+       "op": "equal",
+       "text": "персональных данных физическим лицом в личных"
+      },
+      {
+       "op": "delete",
+       "text": ","
+      },
+      {
+       "op": "insert",
+       "text": " и"
+      },
+      {
+       "op": "equal",
+       "text": " бытовых целях"
+      },
+      {
+       "op": "delete",
+       "text": " и не связанной с его профессиональной или коммерческой деятельностью"
+      },
+      {
+       "op": "equal",
+       "text": ";"
+      }
+     ],
+     "matching_revisions": [
+      "2019-10-01",
+      "2021-01-15",
+      "2021-04-21",
+      "2023-11-29"
+     ],
+     "checked_revisions": [
+      "2019-10-01",
+      "2021-01-15",
+      "2021-04-21",
+      "2023-11-29",
+      "2026-03-27",
+      "2026-07-25",
+      "2026-09-12"
+     ],
+     "detail": "Quote matches Статья 3 as of 2019-10-01; the current text (revision 2026-09-12) differs. The wording was amended on 2026-03-27."
+    },
+    "receipt": {
+     "v": 1,
+     "alg": "Ed25519",
+     "kid": "ephemeral-a58471f08d84",
+     "ephemeral": true,
+     "payload": {
+      "v": 1,
+      "tool": "audit_answer",
+      "source": "lexuz",
+      "act_id": "4396428",
+      "article": "Статья 3",
+      "revision_date": "2019-10-01",
+      "status": "accurate_then_amended",
+      "quote_sha256": "c44dd72a65a88c5ab4850313f13cdea9f9dd40c936f040a835bedbdb2105193e",
+      "snapshot_sha256": "67c0b8a1779e2f55193616eee7871f11f4c33d9775075ab0cf88a4e8f8b523cd",
+      "source_url": "https://lex.uz/ru/docs/4396428?ONDATE=01.10.2019%2000",
+      "retrieved_at": "2026-12-13T01:40:00Z",
+      "issued_at": "2026-12-13T01:42:51Z"
+     },
+     "signature": "KPAGrLhj9vUWI891nzCb1HqF67-0xfo_M_I0XmUfO_dymmxiItzn9XO9xIwp10G9Ge73aXDDq39Bm1GDsxzWCA"
+    }
+   },
+   {
+    "id": 5,
+    "kind": "reference",
+    "span": [
+     433,
+     440
+    ],
+    "text": "ст. 27¹",
+    "article": "Статья 27¹",
+    "act_id": "4396428",
+    "status": "not_yet_in_act",
+    "severity": "error",
+    "message": "Статья 27¹ did not exist on 2020-01-01: the revision in force then (2019-10-01) does not contain it; it first appears in the revision of 2021-01-15.",
+    "evidence": {
+     "revision_date": "2019-10-01",
+     "current_revision": "2026-09-12",
+     "first_revision": "2021-01-15"
+    },
+    "receipt": null
+   }
+  ],
+  "note": null,
+  "disclaimer": "Informational text retrieved from a public source; not legal advice. Check the official publication before relying on it.",
+  "attribution": "Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan"
+ },
+ "b": {
+  "act": {
+   "source": "ecfr",
+   "act_id": "12:1026.52",
+   "title": "12 CFR § 1026.52 Limitations on fees.",
+   "lang": "en",
+   "url": "https://www.ecfr.gov/current/title-12/section-1026.52",
+   "official_status": "unofficial editorial compilation (eCFR); the annual CFR is the official edition"
+  },
+  "as_of": "2021-06-01",
+  "today": "2026-12-13",
+  "verdict": "issues_found",
+  "summary": {
+   "checked": 3,
+   "ok": 0,
+   "issues": 3,
+   "not_checked": 0
+  },
+  "findings": [
+   {
+    "id": 1,
+    "kind": "reference",
+    "span": [
+     6,
+     23
+    ],
+    "text": "12 CFR 1026.52(b)",
+    "article": "§ 1026.52(b)",
+    "act_id": "12:1026.52",
+    "status": "amended_since",
+    "severity": "warning",
+    "message": "§ 1026.52(b) is in the revision in force on 2021-06-01 (2020-01-01), but its text was amended on 2022-01-01.",
+    "evidence": {
+     "revision_date": "2020-01-01",
+     "amended_on": "2022-01-01",
+     "current_text": "(b) Limitations on penalty fees. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan unless the dollar amount of the fee is consistent with paragraphs (b)(1) and (b)(2) of this section.\n(1) General rule. Except as provided in paragraph (b)(2) of this section, a card issuer may impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan if the dollar amount of the fee is consistent with either paragraph (b)(1)(i) or (b)(1)(ii) of this section.\n(i) Fees based on costs. A card issuer may impose a fee for violating the terms or other requirements of an account if the card issuer has determined that the dollar amount of the fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation. A card issuer must reevaluate this determination at least once every twelve months. If as a result of the reevaluation the card issuer determines that a lower fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation, the card issuer must begin imposing the lower fee within 45 days after completing the reevaluation. If as a result of the reevaluation the card issuer determines that a higher fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation, the card issuer may begin imposing the higher fee after complying with the notice requirements in § 1026.9.\n(ii) Safe harbors. Except as provided in paragraph (b)(1)(ii)(E) of this section, a card issuer may impose a fee for a late payment on an account if the dollar amount of the fee does not exceed $8. A card issuer may impose a fee for other types of violations of the terms or other requirements of an account if the dollar amount of the fee does not exceed, as",
+     "segments": [
+      {
+       "op": "equal",
+       "text": "(b) Limitations on penalty fees. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan unless the dollar amount of the fee is consistent with paragraphs (b)(1) and (b)(2) of this section. (1) General rule. Except as provided in paragraph (b)(2) of this section, a card issuer may impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan if the dollar amount of the fee is consistent with either paragraph (b)(1)(i) or (b)(1)(ii) of this section. (i) Fees based on costs. A card issuer may impose a fee for violating the terms or other requirements of an account if the card issuer has determined that the dollar amount of the fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation. A card issuer must reevaluate this determination at least once every twelve months. If as a result of the reevaluation the card issuer determines that a lower fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation, the card issuer must begin imposing the lower fee within 45 days after completing the reevaluation. If as a result of the reevaluation the card issuer determines that a higher fee represents a reasonable proportion of the total costs incurred by the card issuer as a result of that type of violation, the card issuer may begin imposing the higher fee after complying with the notice requirements in § 1026.9. (ii) Safe harbors. "
+      },
+      {
+       "op": "insert",
+       "text": "Except as provided in paragraph (b)(1)(ii)(E) of this section, a card issuer may impose a fee for a late payment on an account if the dollar amount of the fee does not exceed $8. "
+      },
+      {
+       "op": "equal",
+       "text": "A card issuer may impose a fee for "
+      },
+      {
+       "op": "delete",
+       "text": "violating"
+      },
+      {
+       "op": "insert",
+       "text": "other types of violations of"
+      },
+      {
+       "op": "equal",
+       "text": " the terms or other requirements of an account if the dollar amount of the fee does not exceed, as applicable: (A) $"
+      },
+      {
+       "op": "delete",
+       "text": "29"
+      },
+      {
+       "op": "insert",
+       "text": "32;"
+      },
+      {
+       "op": "equal",
+       "text": " (B) $"
+      },
+      {
+       "op": "delete",
+       "text": "40"
+      },
+      {
+       "op": "insert",
+       "text": "43"
+      },
+      {
+       "op": "equal",
+       "text": " if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type that occurred during the same billing cycle or one of the next six billing cycles; or (C) Three percent of the delinquent balance on a charge card account that requires payment of outstanding balances in full at the end of each billing cycle if the card issuer has not received the required payment for two or more consecutive billing cycles"
+      },
+      {
+       "op": "insert",
+       "text": ", notwithstanding the limitation on the amount of a late payment fee in paragraph (b)(1)(ii) of this section"
+      },
+      {
+       "op": "equal",
+       "text": ". (D) The amounts in paragraphs (b)(1)(ii)(A) and ("
+      },
+      {
+       "op": "delete",
+       "text": "b)(1)(ii)("
+      },
+      {
+       "op": "equal",
+       "text": "B) of this section will be adjusted annually by the Bureau to reflect changes in the Consumer Price Index. ("
+      },
+      {
+       "op": "insert",
+       "text": "E) A smaller card issuer, as defined in paragraph (b)(3) of this section, may impose a fee for a late payment on an account if the dollar amount of the fee does not exceed the amount in paragraph (b)(1)(ii)(A) or (B) of this section, as applicable, notwithstanding the limitation on the amount of a late payment fee in this paragraph (b)(1)(ii). ("
+      },
+      {
+       "op": "equal",
+       "text": "2) Prohibited fees"
+      },
+      {
+       "op": "delete",
+       "text": " - ("
+      },
+      {
+       "op": "insert",
+       "text": "-("
+      },
+      {
+       "op": "equal",
+       "text": "i) Fees that exceed dollar amount associated with violation"
+      },
+      {
+       "op": "delete",
+       "text": " - ("
+      },
+      {
+       "op": "insert",
+       "text": "-("
+      },
+      {
+       "op": "equal",
+       "text": "A) Generally. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan that exceeds the dollar amount associated with the violation. (B) No dollar amount associated with violation. A card issuer must not impose a fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan when there is no dollar amount associated with the violation. For purposes of paragraph (b)(2)(i) of this section, there is no dollar amount associated with the following violations: (1) Transactions that the card issuer declines to authorize; (2) Account inactivity; and (3) The closure or termination of an account. (ii) Multiple fees based on a"
+      },
+      {
+       "op": "delete",
+       "text": " single event or transaction. A card issuer must not impose more than one fee for violating the terms or other requirements of a credit card account under an open-end (not home-secured) consumer credit plan based on a single event or transaction. A card issuer may, at its option, comply with this prohibition by imposing no more than one fee for violating the terms or other requirements of an account during a billing cycle."
+      }
+     ],
+     "segments_truncated": true
+    },
+    "receipt": null
+   },
+   {
+    "id": 2,
+    "kind": "quote",
+    "span": [
+     54,
+     81
+    ],
+    "text": "$29 for the first violation",
+    "article": "§ 1026.52(b)(1)(ii)(A)",
+    "act_id": "12:1026.52",
+    "status": "never_matched",
+    "severity": "error",
+    "message": "The quote was not found in the revision in force on 2021-06-01 (2020-01-01), the current text (revision 2024-05-14) or 10 other checked revision(s); 1 older revision(s) were not checked.",
+    "evidence": {
+     "matching_revisions": [],
+     "checked_revisions": [
+      "2017-04-25",
+      "2018-02-13",
+      "2018-08-27",
+      "2019-01-01",
+      "2019-04-01",
+      "2019-08-01",
+      "2019-12-23",
+      "2020-01-01",
+      "2021-11-02",
+      "2022-01-01",
+      "2024-03-15",
+      "2024-05-14"
+     ],
+     "detail": "Quote not found (similarity < 0.9) in the current revision (2024-05-14), the revision in force on 2021-06-01 (2020-01-01) or 10 other revision(s) checked. 1 older revision(s) were not checked."
+    },
+    "receipt": null
+   },
+   {
+    "id": 3,
+    "kind": "reference",
+    "span": [
+     100,
+     122
+    ],
+    "text": "§ 1026.52(b)(1)(ii)(A)",
+    "article": "§ 1026.52(b)(1)(ii)(A)",
+    "act_id": "12:1026.52",
+    "status": "amended_since",
+    "severity": "warning",
+    "message": "§ 1026.52(b)(1)(ii)(A) is in the revision in force on 2021-06-01 (2020-01-01), but its text was amended on 2022-01-01.",
+    "evidence": {
+     "revision_date": "2020-01-01",
+     "amended_on": "2022-01-01",
+     "current_text": "(A) $32;",
+     "segments": [
+      {
+       "op": "equal",
+       "text": "(A) $"
+      },
+      {
+       "op": "delete",
+       "text": "29"
+      },
+      {
+       "op": "insert",
+       "text": "32;"
+      }
+     ]
+    },
+    "receipt": null
+   }
+  ],
+  "note": null,
+  "disclaimer": "Informational text retrieved from a public source; not legal advice. Check the official publication before relying on it.",
+  "attribution": "Source: eCFR (ecfr.gov), unofficial editorial compilation"
+ },
+ "ecfr_current": {
+  "revision_date": "2024-05-14",
+  "snapshot_sha256": "12336da6c91c23ede5added849141c20a3511a0155487880bf7d49481d9914fd",
+  "source_url": "https://www.ecfr.gov/on/2024-05-14/title-12/section-1026.52",
+  "retrieved_at": "2026-12-13T01:40:06Z",
+  "never_matched_similarity_permille": 679
+ }
+}

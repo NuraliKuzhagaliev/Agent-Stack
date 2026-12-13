@@ -282,6 +282,8 @@ kbd { font-family: var(--font-mono); font-size: 0.8em; padding: 0 0.35em; border
 .copy-field-block .copy-label { grid-column: 1; grid-row: 1; }
 .copy-field-block .copy-btn { grid-column: 2; grid-row: 1; }
 .copy-field-block .copy-pre { grid-column: 1 / -1; grid-row: 2; padding-top: var(--s-1); }
+.copy-field[hidden] { display: none; }
+@media (min-width: 600px) { .connect-fields .copy-label { min-width: 11rem; } }
 .copy-label-note { font-family: var(--font-mono); text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--text-faint); }
 .copy-pre { margin: 0; padding-block: var(--s-3); overflow-x: auto; scrollbar-width: thin; font-size: var(--fs-sm); line-height: 1.5; min-width: 0; }
 .copy-pre code { font-size: inherit; background: none; padding: 0; white-space: pre; }
@@ -664,6 +666,8 @@ kbd { font-family: var(--font-mono); font-size: 0.8em; padding: 0 0.35em; border
 .ac-count.is-zero { opacity: 0.85; }
 .audit-notice { grid-column: 1 / -1; display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-sm); background: var(--warning-bg); color: var(--text); border-radius: var(--r-sm); padding: var(--s-2) var(--s-3); }
 .audit-notice .icon { color: var(--warning); margin-top: 2px; }
+.audit-notice.is-info { background: var(--neutral-bg); }
+.audit-notice.is-info .icon { color: var(--neutral); }
 @media (min-width: 1024px) {
   .audit-summary { grid-template-columns: auto minmax(0, 1fr) auto; }
   .audit-counts { grid-column: auto; justify-content: flex-end; max-width: 24rem; }
@@ -734,7 +738,38 @@ kbd { font-family: var(--font-mono); font-size: 0.8em; padding: 0 0.35em; border
 .ev-row dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-faint); }
 .ev-row dd { font-size: var(--fs-sm); font-weight: 650; font-variant-numeric: tabular-nums; }
 .ev-label { font-size: 0.6875rem; font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-faint); margin-bottom: var(--s-2); }
-.ev-quote { font-size: var(--fs-base); }
+.ev-quote { font-size: var(--fs-base); overflow-wrap: anywhere; }
+.ev-diff { display: grid; gap: var(--s-2); justify-items: start; min-width: 0; }
+.ev-diff > .ev-label { margin-bottom: 0; }
+.ev-diff > .ev-quote { justify-self: stretch; }
+.ev-para + .ev-para { margin-top: var(--s-2); }
+/* A run of unchanged text left out of the collapsed diff: a quiet dashed rule with the count. */
+.ev-gap {
+  display: flex; align-items: center; gap: var(--s-2); margin-block: var(--s-2);
+  font-family: var(--font-sans); font-size: var(--fs-xs); font-style: normal; color: var(--text-muted); font-variant-numeric: tabular-nums;
+}
+.ev-gap::before, .ev-gap::after { content: ""; flex: 1 1 auto; min-width: var(--s-3); border-top: 1px dashed var(--border-strong); }
+.ev-gap:first-child { margin-top: 0; }
+.ev-gap:last-child { margin-bottom: 0; }
+.ev-gap-dots { letter-spacing: 0.1em; color: var(--text-faint); }
+.ev-toggle .ev-toggle-chev { width: 1em; height: 1em; transition: transform var(--t-micro) var(--ease); }
+.ev-toggle[aria-expanded="true"] .ev-toggle-chev { transform: rotate(180deg); }
+.ev-fine { font-size: var(--fs-xs); color: var(--text-muted); }
+/* v2 compact row for a repeated claim: same marker as a full note, one line. */
+.finding-dup { padding: var(--s-2) var(--s-3); gap: 0; box-shadow: none; background: color-mix(in oklab, var(--surface) 60%, var(--surface-2)); }
+.finding-dup .finding-title { min-height: 36px; }
+.finding-dup .finding-ref { font-size: var(--fs-sm); color: var(--text-muted); }
+.dup-link {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 var(--s-2); margin-left: auto;
+  border-radius: var(--r-pill); font-size: var(--fs-sm); color: var(--text-muted); text-decoration: none;
+  transition: background-color var(--t-micro) var(--ease), color var(--t-micro) var(--ease);
+}
+.dup-link b { color: var(--text); font-variant-numeric: tabular-nums; }
+.dup-link .icon { width: 1em; height: 1em; }
+.dup-link:hover { background: var(--surface-2); color: var(--text); }
+.dup-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dup-link:active { transform: translateY(1px); }
+@media (pointer: coarse) { .dup-link { min-height: var(--tap); } }
 .finding-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-2); }
 .finding-actions .rc:has(.rc-panel:not([hidden])) { flex-basis: 100%; }
 .finding-sk { border-left-color: var(--border); }
@@ -780,11 +815,18 @@ kbd { font-family: var(--font-mono); font-size: 0.8em; padding: 0 0.35em; border
 .rc-warn, .rc-tamper-note { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-sm); border-radius: var(--r-sm); padding: var(--s-2) var(--s-3); }
 .rc-warn { background: var(--warning-bg); }
 .rc-warn .icon { color: var(--warning); margin-top: 2px; }
+.rc-warn.is-info { background: var(--neutral-bg); }
+.rc-warn.is-info .icon { color: var(--neutral); }
+.rc-key-notes { display: grid; gap: var(--s-2); }
+.rc-key-notes:empty { display: none; }
+.rc-sev { display: inline-flex; padding: 1px var(--s-2); border-radius: var(--r-pill); font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 600; }
+.rc-url { overflow-wrap: anywhere; color: var(--text-muted); }
+.rc-row.is-wide { grid-column: 1 / -1; }
 .rc-tamper-note { background: var(--danger-bg); color: var(--text); }
 .rc-tamper-note .icon { color: var(--danger); margin-top: 2px; }
 .rc-tamper-note[hidden] { display: none; }
 .rc-note { font-size: var(--fs-xs); color: var(--text-muted); font-style: italic; }
-.rc-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: var(--s-2) var(--s-4); }
+.rc-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--s-2) var(--s-4); }
 .rc-row { display: grid; gap: 1px; min-width: 0; padding: 2px 0; border-radius: var(--r-sm); }
 .rc-row dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-faint); }
 .rc-row dd { font-size: var(--fs-sm); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
