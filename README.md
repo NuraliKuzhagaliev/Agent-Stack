@@ -1,26 +1,191 @@
 # Tahrir — the law as it stood on any date, for AI agents
 
-**Tahrir** (Uzbek: *edition, revision*) is an MCP server that fact-checks AI legal answers in time.
-`audit_answer` takes a whole chatbot answer, finds every quote and article reference in it, and checks each
-against the text in force on the date the answer is about: outdated wording, articles that did not exist yet,
-quotes that never were the law. Every verdict comes with an Ed25519-signed receipt that anyone can verify offline.
-Underneath: point-in-time text, revision diffs and verbatim citations pinned to a content hash.
+**Tahrir** (Uzbek: *edition, revision*) is an MCP server that fact-checks AI legal answers in time. Give it a
+chatbot's answer and the date the answer is about: it checks every quote and article reference against the text that
+was in force **on that date**, says what is wrong, and signs the result so anyone can verify it offline.
 
-Sources: **lex.uz** (National Database of Legislation of Uzbekistan — official Uzbek text and LexUz's
-unofficial Russian translation) and **eCFR** (US Code of Federal Regulations, history since 2017).
+**[▶ Demo video](https://youtu.be/R5yVSjeDRzE)** · **[Live demo](https://tahrir-mcp.onrender.com)** ·
+MCP endpoint `https://tahrir-mcp.onrender.com/mcp` · [Wellknown listing](https://wellknown.network/agents/tahrir) ·
+MIT license
 
-Live: [demo](https://tahrir-mcp.onrender.com) · MCP endpoint `https://tahrir-mcp.onrender.com/mcp` ·
-listed on [Wellknown](https://wellknown.network/agents/tahrir) with verified ownership and live tool checks.
+![Tahrir demo page: the credit card late-fee rule as it stood on 1 June 2021 next to today's text](docs/img/readme-hero.png)
 
-![Audit of an AI answer: five issues found, each with the revision that decides it](docs/img/light-1440-audit.png)
+## Demo video (2:54)
 
-## Why
+[![Watch the Tahrir demo on YouTube](https://img.youtube.com/vi/R5yVSjeDRzE/maxresdefault.jpg)](https://youtu.be/R5yVSjeDRzE)
 
-Language models answer from whatever version of a rule they saw in training, or from today's text.
-Ask "As of 2020, did Uzbek law require personal data to be stored in Uzbekistan?" and you get the current rule
-(Article 27¹, data localisation), which **did not exist in the revision in force on 1 Jan 2020** — it first
-appears in the 15 Jan 2021 revision. Tahrir answers from the right revision and proves it with the revision date,
-a sha256 of the text and a source URL that reproduces it.
+The video shows the live site and a real Claude Opus 5.5 run that uses Tahrir over MCP. Everything in it can be
+repeated with the steps below.
+
+## The problem in one example
+
+*"On 1 June 2021, what was the most a US card issuer could charge for a late payment?"*
+
+| Source | Answer |
+|---|---|
+| Today's eCFR text of 12 CFR § 1026.52(b)(1)(ii) (revision of 14 May 2024) | $8 |
+| The revision in force on 1 June 2021 (revision of 1 Jan 2020) | **$29, or $40 for a repeat** |
+
+A language model answers from its training data or from today's text, so it says $8. Tahrir serves the revision in
+force on the date asked about and proves it: revision date, sha256 of the text, a source URL that reproduces it, and
+an Ed25519-signed receipt. (Today's text is quoted as published; a court vacated the $8 rule in 2025, which the eCFR
+still shows. Tahrir reports what the text says, not whether it is enforced. Not legal advice.)
+
+Sources: **eCFR** (US Code of Federal Regulations, every revision since 2017) and **lex.uz** (National Database of
+Legislation of Uzbekistan: official Uzbek text and LexUz's unofficial Russian translation).
+
+## Try it in 3 minutes, without installing anything
+
+The hosted demo runs on Render's free plan. **If nobody used it for 15 minutes, the first page load shows Render's
+"waking up" screen for up to a minute.** Wait for it; after that every request is fast. Right after a wake-up the
+server also downloads all revisions of the two demo acts, so the first audit can take up to ~45 s.
+
+### 1. In the browser
+
+1. Open <https://tahrir-mcp.onrender.com>.
+2. In **Audit an AI answer**, click the example **"Answer · eCFR late fee · 1 Jun 2021"**. It fills the form and
+   runs the audit (the **Audit answer** button runs it again).
+3. You get **4 issues found**: the $8 quote is today's text, not the text in force on 1 June 2021; paragraph (E) did
+   not exist yet; two passages were amended later. Each note names the revision that decides it.
+4. Open **Signed receipt** on a note and click **Verify signature** (Valid). Switch on **Try tampering** and verify
+   again (Invalid: `bad_signature`).
+5. In **As of a date** (Quick dates), pick *1 Jun 2021* and then *Today* to see $29 / $40 change to $8. Back on
+   *1 Jun 2021*, **Compare with current** shows the word-level changes between that revision and today's text.
+
+![Audit result: 4 issues found, each marked passage with the revision that decides it](docs/img/readme-audit.png)
+
+### 2. From an AI agent (MCP)
+
+The endpoint needs no account or API key: `https://tahrir-mcp.onrender.com/mcp` (Streamable HTTP).
+
+- **Claude Code**
+
+  ```bash
+  claude mcp add --transport http tahrir https://tahrir-mcp.onrender.com/mcp
+  ```
+
+  Then ask: *"Using Tahrir, what was the maximum credit card late fee under 12 CFR 1026.52 on 1 June 2021, and what
+  does today's text say?"* The agent calls `cite`, `changes_since` and `law_diff` and answers $29 / $40 (today's
+  text: $8).
+- **Claude Desktop or claude.ai:** add a custom connector with the URL above.
+- **Any other MCP client** that supports Streamable HTTP: use the same URL. To browse the 8 tools by hand, run
+  `npx @modelcontextprotocol/inspector`, choose *Streamable HTTP* and paste the URL.
+
+### 3. From the command line (REST)
+
+Audit an answer (macOS, Linux, Git Bash):
+
+```bash
+curl -s -X POST https://tahrir-mcp.onrender.com/api/audit \
+  -H "Content-Type: application/json" \
+  -d '{"source":"ecfr","act":"12:1026.52","date":"2021-06-01",
+       "answer":"Under 12 CFR 1026.52(b)(1)(ii) a card issuer could charge a late fee \"if the dollar amount of the fee does not exceed $8\"."}'
+```
+
+The same in Windows PowerShell:
+
+```powershell
+$body = @{ source = "ecfr"; act = "12:1026.52"; date = "2021-06-01"
+  answer = 'Under 12 CFR 1026.52(b)(1)(ii) a card issuer could charge a late fee "if the dollar amount of the fee does not exceed $8".' } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri https://tahrir-mcp.onrender.com/api/audit -ContentType "application/json" -Body $body | ConvertTo-Json -Depth 6
+```
+
+Expected: `summary.issues` is 2 — the reference was amended on 2022-01-01 (warning) and the $8 quote matches only
+the 2024-05-14 revision, not the one in force on 2021-06-01 (error).
+
+Read the section as of a date:
+
+```bash
+curl -s "https://tahrir-mcp.onrender.com/api/as_of?source=ecfr&act=12:1026.52&date=2021-06-01&article=1026.52(b)"
+```
+
+Expected: `"revision_date": "2020-01-01"` and the text with "(A) $29" and "(B) $40".
+
+Other endpoints: `GET /api/acts`, `/api/revisions`, `/api/diff`, `/api/changes_since`, `/api/cite`;
+`POST /api/verify`, `/api/receipt/verify`; public keys at `/.well-known/tahrir-keys.json`; health at `/healthz`.
+
+## Run it locally
+
+You need **Python 3.12 or newer** (3.13 is what we deploy), **git**, and internet access: Tahrir fetches the law from
+eCFR and lex.uz on demand and caches it in a local SQLite file. No API keys or `.env` file are needed.
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/NuraliKuzhagaliev/Agent-Stack.git
+cd Agent-Stack
+py -3.13 -m venv .venv                     # or: python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\tahrir-mcp --http --port 8000
+```
+
+### macOS and Linux
+
+```bash
+git clone https://github.com/NuraliKuzhagaliev/Agent-Stack.git
+cd Agent-Stack
+python3 -m venv .venv
+.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/tahrir-mcp --http --port 8000
+```
+
+When the server prints `Uvicorn running on http://127.0.0.1:8000`:
+
+1. Open <http://127.0.0.1:8000> — the same demo page as the hosted one. Run the audit example from step 1 above. The
+   first check of an act downloads its revisions (eCFR 12:1026.52 has 13), so it takes 10–40 s once; later checks
+   come from the cache in `data/tahrir.sqlite`.
+2. Connect an agent to `http://127.0.0.1:8000/mcp`, for example
+   `claude mcp add --transport http tahrir-local http://127.0.0.1:8000/mcp`.
+3. Check every tool, resource and prompt end to end through a real MCP client (in a second terminal, from the
+   `Agent-Stack` folder; prints `ok`/`FAIL` per check and exits with 1 on any failure). Add
+   `https://tahrir-mcp.onrender.com/mcp` at the end to run the same checks against the hosted server.
+
+   ```powershell
+   .venv\Scripts\python scripts\e2e.py        # Windows
+   ```
+
+   ```bash
+   .venv/bin/python scripts/e2e.py            # macOS / Linux
+   ```
+
+4. Run the test suite (offline, about 15 seconds):
+
+   ```powershell
+   .venv\Scripts\python -m pytest -m "not live"        # Windows
+   ```
+
+   ```bash
+   .venv/bin/python -m pytest -m "not live"            # macOS / Linux
+   ```
+
+To use Tahrir as a **local stdio server** (no HTTP), point your MCP client at the `tahrir-mcp` executable in the
+virtual environment, for example in Claude Desktop's `claude_desktop_config.json`:
+
+```json
+{ "mcpServers": { "tahrir": {
+    "command": "C:\\path\\to\\Agent-Stack\\.venv\\Scripts\\tahrir-mcp.exe",
+    "env": { "TAHRIR_DB": "C:\\path\\to\\Agent-Stack\\data\\tahrir.sqlite" } } } }
+```
+
+(macOS/Linux: `"/path/to/Agent-Stack/.venv/bin/tahrir-mcp"` and `"/path/to/Agent-Stack/data/tahrir.sqlite"`.)
+`TAHRIR_DB` keeps the cache in a fixed place: the client starts the server in its own working folder.
+
+Configuration is optional and read from environment variables; every variable is explained in
+[`.env.example`](.env.example). The server does not read a `.env` file itself: set variables in the shell before
+starting it (PowerShell `$env:PORT = "8010"`, bash `export PORT=8010`) or in the MCP client's `env` block. Without
+`TAHRIR_SIGNING_KEY` receipts are signed with a temporary key that changes on every restart;
+`python scripts/gen_signing_key.py .env` writes a permanent key to `.env`, which you then set the same way.
+
+### Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `py` or `python3` not found | Install Python 3.12+ from python.org (Windows: tick "Add python.exe to PATH"), then reopen the terminal. |
+| `requires a different Python` during install | The venv uses Python 3.11 or older; recreate it with 3.12+. |
+| Port 8000 is busy | Start with `--port 8010` and open <http://127.0.0.1:8010>. |
+| First audit is slow or says some revisions were not checked | The revisions are still downloading (rate-limited to 1 request/s per source); run it again after 30 s. |
+| HTTP 502 with error code `upstream` | eCFR or lex.uz is unreachable from your network; check that <https://www.ecfr.gov> opens in a browser. |
+| Hosted demo shows Render's "waking up" page | Wait up to a minute; the free instance sleeps after 15 idle minutes. |
 
 ## Tools (MCP)
 
@@ -77,7 +242,8 @@ that the text is legally authentic. Public keys are at `/.well-known/tahrir-keys
 
 ```bash
 python scripts/verify_receipt.py receipt.json --keys https://tahrir-mcp.onrender.com/.well-known/tahrir-keys.json
-python scripts/gen_signing_key.py .env    # self-hosting: writes TAHRIR_SIGNING_KEY / TAHRIR_KEY_ID, prints the public key
+python scripts/gen_signing_key.py .env    # self-hosting: writes TAHRIR_SIGNING_KEY / TAHRIR_KEY_ID to the file
+                                          # (export them before starting the server), prints the public key
 ```
 
 Without `TAHRIR_SIGNING_KEY` the server signs with an ephemeral key (`ephemeral: true`); its receipts stop verifying
@@ -105,27 +271,6 @@ Turn it on for your own deployment with `WELLKNOWN_API_KEY` (the record's owner 
 see [`.env.example`](.env.example). Any agent can find Tahrir through Wellknown's own MCP server
 (`https://wellknown.network/mcp`), for example with a search for "point-in-time law".
 
-## Quick start
-
-```bash
-pip install .                       # Python 3.12+
-tahrir-mcp                          # stdio server for local MCP clients
-tahrir-mcp --http --port 8000       # Streamable HTTP at /mcp + demo page at /
-```
-
-Connect Claude Code to a running HTTP server:
-
-```bash
-claude mcp add --transport http tahrir http://127.0.0.1:8000/mcp
-```
-
-Hosted demo: <https://tahrir-mcp.onrender.com> · MCP endpoint: `https://tahrir-mcp.onrender.com/mcp` (Streamable HTTP, no account). It runs on Render's free plan, which sleeps after 15 idle minutes; a scheduled GitHub
-Actions job ([`keep-warm.yml`](.github/workflows/keep-warm.yml)) requests `/healthz` every 10 minutes so a first request
-rarely waits for a cold start (~45 s). The snapshot cache lives on the instance's disk and is empty after a restart, so
-the server fetches every revision of the demo acts at start-up (`TAHRIR_WARM_ACTS`); a check on such an act waits for
-that act (at most 45 s) and then compares all revisions. Agents can also discover it through the
-[Wellknown index](https://wellknown.network/agents/tahrir) (see above).
-
 ## Architecture
 
 ```
@@ -143,6 +288,17 @@ lex.uz / eCFR  ->  source adapters (rate-limited, TLS on)  ->  normalised provis
 - `tahrir/server.py` — MCP tools, resources and prompt, REST API, per-IP rate limit.
 - `web/` — demo page (vanilla JS, no build step).
 - `bench/` — ChronoLaw-Bench generator, ground-truth audit and runner.
+
+### Hosting
+
+The hosted demo is this repository deployed on Render's free plan by [`render.yaml`](render.yaml): every push to
+`main` redeploys it in about a minute. The free instance sleeps after 15 idle minutes; a GitHub Actions job
+([`keep-warm.yml`](.github/workflows/keep-warm.yml)) is set to request `/healthz` every 10 minutes, but GitHub runs
+scheduled jobs on a best-effort basis, so a first visitor can still hit a cold start (up to a minute). The snapshot
+cache lives on the instance's disk and is empty after a restart, so the server fetches every revision of the demo
+acts at start-up (`TAHRIR_WARM_ACTS`); a check on such an act waits for that act (at most 45 s) and then compares all
+revisions. The hosted server runs with `TAHRIR_CATALOG_ONLY=1` (curated acts only); a local server can query any
+lex.uz document or eCFR section.
 
 Configuration: see [`.env.example`](.env.example). Decisions: [`docs/adr/`](docs/adr/).
 
@@ -214,12 +370,15 @@ cyanheads/federal-regulations-mcp-server, BEG-lag/mcp-leyes) on 2026-12-13; corr
 ## Development
 
 ```bash
-python -m venv .venv && .venv/Scripts/pip install -e ".[dev,bench]"   # or .venv/bin/pip on Linux/macOS
 python -m pytest -m "not live"      # offline tests
 python -m pytest -m live            # hits lex.uz and eCFR
-python scripts/e2e.py               # end-to-end through a real MCP client (server must be running)
+python -m ruff check . && python -m ruff format --check .
+python scripts/e2e.py [url]         # end-to-end through a real MCP client (server must be running)
+python -m bench.run                 # ChronoLaw-Bench (needs ANTHROPIC_API_KEY and the [bench] extra)
 ```
+
+The demo video is AI-narrated (ElevenLabs voice); the agent run it shows is a real recorded Claude Opus 5.5 session.
 
 ## License
 
-MIT. Source texts belong to their publishers; see attribution in every result.
+MIT. Source texts belong to their publishers; see attribution in every result and [`NOTICE`](NOTICE).
