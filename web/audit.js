@@ -11,6 +11,7 @@ const EXAMPLE_ACTS = {
   "lexuz:4396428": { source: "lexuz", act_id: "4396428", title: "О персональных данных", lang: "ru" },
   "ecfr:12:1026.52": { source: "ecfr", act_id: "12:1026.52", title: "12 CFR § 1026.52 Limitations on fees.", lang: "en" },
   "uk:uksi:2015:621": { source: "uk", act_id: "uksi:2015:621", title: "The National Minimum Wage Regulations 2015", lang: "en" },
+  "au:C2004A03712": { source: "au", act_id: "C2004A03712", title: "Privacy Act 1988", lang: "en" },
 };
 
 const EXAMPLES = {
@@ -31,6 +32,12 @@ const EXAMPLES = {
     date: "2021-06-01",
     answer:
       "On 1 June 2021, under regulation 4 of the National Minimum Wage Regulations 2015, “the single hourly rate of the national minimum wage for the purposes of section 1(3) of the Act (“the national living wage rate”) is £12.21”. Younger workers were paid the rates in regulation 4A(1).",
+  },
+  au: {
+    act: "au:C2004A03712",
+    date: "2022-09-01",
+    answer:
+      "In September 2022, under section 13G(3) of the Privacy Act 1988, the penalty for a body corporate was “an amount not more than the greater of the following: (a) $50,000,000”. Section 13G(2) set “an amount not more than $2,500,000” for other persons.",
   },
 };
 
@@ -59,7 +66,7 @@ const statusLabel = (s) => STATUS_LABEL[s] ?? String(s ?? "unknown").replace(/_/
 const findingLabel = (f) => (f.status === "current" && f.severity !== "ok" ? "Not in force then" : statusLabel(f.status));
 const sevUi = (s) => SEVERITY_UI[s] ?? SEVERITY_UI.info;
 const actKey = (a) => (a ? `${a.source}:${a.act_id}` : "");
-const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR", uk: "legislation.gov.uk" };
+const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR", uk: "legislation.gov.uk", au: "legislation.gov.au" };
 
 let deps = { knownAct: () => null, openInExplorer: () => {} };
 let acts = Object.values(EXAMPLE_ACTS);

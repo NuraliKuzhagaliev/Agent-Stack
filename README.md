@@ -32,7 +32,8 @@ an Ed25519-signed receipt. (Today's text is quoted as published; a court vacated
 still shows. Tahrir reports what the text says, not whether it is enforced. Not legal advice.)
 
 Sources: **eCFR** (US Code of Federal Regulations, every revision since 2017), **legislation.gov.uk** (United Kingdom:
-revised UK, Scottish, Welsh and Northern Ireland legislation from The National Archives) and **lex.uz** (National Database of
+revised UK, Scottish, Welsh and Northern Ireland legislation from The National Archives), **legislation.gov.au**
+(Australia: Federal Register of Legislation compilations) and **lex.uz** (National Database of
 Legislation of Uzbekistan: official Uzbek text and LexUz's unofficial Russian translation).
 
 ## Try it in 3 minutes, without installing anything
@@ -360,6 +361,7 @@ cyanheads/federal-regulations-mcp-server, BEG-lag/mcp-leyes) on 2026-12-13; corr
 - eCFR is an unofficial editorial compilation; only the annual CFR is official.
 - legislation.gov.uk revision dates are the dates from which the site shows each version; some provisions there are
   not yet in force or apply only in part of the UK, which the site's own annotations explain.
+- legislation.gov.au: amendments in force but not yet compiled by the register have no text; responses say so.
 - Kazakhstan (adilet.zan.kz) is not supported: its TLS certificate chain fails verification and we do not disable TLS checks.
 - Tahrir fetches on demand, caches, rate-limits (1 request/second per source) and does not redistribute a corpus.
 - The hosted demo runs with `TAHRIR_CATALOG_ONLY=1`: it serves the curated lex.uz catalog and the featured eCFR

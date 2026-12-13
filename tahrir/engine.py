@@ -83,6 +83,8 @@ ATTRIBUTION: dict[str, str] = {
     "ecfr": "Source: eCFR (ecfr.gov), unofficial editorial compilation",
     "uk": "Source: legislation.gov.uk (The National Archives); contains public sector information licensed under the "
     "Open Government Licence v3.0",
+    "au": "Source: Federal Register of Legislation (legislation.gov.au), Australian Government; licensed under "
+    "CC BY 4.0",
 }
 DEFAULT_OFFICIAL_STATUS: dict[tuple[str, str], str] = {
     ("lexuz", "ru"): "unofficial Russian translation (LexUz)",
@@ -90,6 +92,7 @@ DEFAULT_OFFICIAL_STATUS: dict[tuple[str, str], str] = {
     ("lexuz", "uz"): "official text (LexUz)",
     ("ecfr", "en"): "unofficial editorial compilation (eCFR)",
     ("uk", "en"): "revised text (legislation.gov.uk)",
+    ("au", "en"): "compilation (Federal Register of Legislation)",
 }
 
 # Parentheses are allowed because eCFR section ids contain them, e.g. "26:1.401(k)-1".
@@ -715,8 +718,11 @@ def build_citation(act: ActRef, article: str | None, revision_date: date) -> str
         if title_no.isdigit() and sec:
             return f"{title_no} CFR {sec} (as of {revision_date.isoformat()}, eCFR)"
         return f"{act.title} (as of {revision_date.isoformat()}, eCFR)"
+    if act.source == "au":
+        label = f", {article[0].lower() + article[1:]}" if article else ""
+        return f"{act.title}{label} (as at {revision_date.isoformat()}, Federal Register of Legislation)"
     if act.source == "uk":
-        label = f", {article.lower() if article and not article[0].isdigit() else article}" if article else ""
+        label = f", {article[0].lower() + article[1:]}" if article else ""
         return f"{act.title}{label} (as of {revision_date.isoformat()}, legislation.gov.uk)"
     label = f", {article}" if article else ""
     return f"{act.title}{label}, as of {revision_date.isoformat()} ({act.source}, {act.act_id})"

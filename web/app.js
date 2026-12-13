@@ -22,9 +22,10 @@ const ARTICLE_CHIPS = {
     { text: "Reg. 4", article: "Regulation 4", name: "Regulation 4, the national living wage" },
     { text: "Reg. 4A", article: "Regulation 4A", name: "Regulation 4A, other minimum wage rates" },
   ],
+  "au:C2004A03712": [{ text: "s 13G", article: "Section 13G", name: "Section 13G, serious interferences with privacy" }],
 };
 
-const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR", uk: "legislation.gov.uk" };
+const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR", uk: "legislation.gov.uk", au: "legislation.gov.au" };
 
 /** "Source: eCFR (ecfr.gov), unofficial…" -> "eCFR" */
 function attributionName(attribution) {
@@ -41,6 +42,7 @@ function sourceLinkText(data) {
   if (source === "lexuz") return `lex.uz, ред. ${dmy(rev)}`;
   if (source === "ecfr") return `eCFR, as of ${rev}`;
   if (source === "uk") return `legislation.gov.uk, as of ${rev}`;
+  if (source === "au") return `legislation.gov.au, as at ${rev}`;
   return `${sourceName(source, data.attribution)}, ${rev}`;
 }
 
@@ -61,6 +63,7 @@ const ARTICLE_PLACEHOLDERS = {
   lexuz: "Filter by article, e.g. 3 or 27¹",
   ecfr: "Filter by paragraph, e.g. 1026.52(b)",
   uk: "Filter by provision, e.g. regulation 4 or section 21",
+  au: "Filter by section, e.g. 13G or 13G(2)",
 };
 
 /** A revision label worth showing next to its date (skips labels that only restate the date). */

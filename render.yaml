@@ -40,7 +40,7 @@ services:
         value: tahrir-2026-12
       # Fetch every revision of the demo acts after each start, so the first audit after a deploy is complete.
       - key: TAHRIR_WARM_ACTS
-        value: lexuz:4396428,ecfr:12:1026.52,uk:uksi:2015:621
+        value: lexuz:4396428,ecfr:12:1026.52,uk:uksi:2015:621,au:C2004A03712
       # Wellknown task receipts for the verified record wellknown.network/agents/tahrir. The owner key is a secret,
       # set in the Render dashboard.
       - key: WELLKNOWN_API_KEY
