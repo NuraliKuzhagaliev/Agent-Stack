@@ -8,13 +8,13 @@ import { articleNumber, daysBetween, dmy, formatDate, isIsoDate, normalizeArticl
 /* ---------------------------------------------------------------- acts, sources, articles */
 
 const actKey = (a) => (a ? `${a.source}:${a.act_id}` : "");
-const STORY_ACT_KEY = "lexuz:4396428";
+const STORY_ACT_KEY = "ecfr:12:1026.52";
 
 /** Story articles offered as chips, per act. Acts not listed get no chips. */
 const ARTICLE_CHIPS = {
   "lexuz:4396428": [
-    { text: "Ст. 3", article: "Статья 3" },
-    { text: "Ст. 27¹", article: "Статья 27¹" },
+    { text: "Art. 3", article: "Статья 3" },
+    { text: "Art. 27¹", article: "Статья 27¹" },
   ],
   "ecfr:12:1026.52": [{ text: "(b)", article: "§ 1026.52(b)", name: "§ 1026.52(b), penalty fees" }],
 };
@@ -64,7 +64,7 @@ const state = {
   act: null, // ActInfo
   urlAct: { source: params.get("source") ?? "", act: params.get("act") ?? "" },
   revisions: [],
-  date: isIsoDate(params.get("date")) ? params.get("date") : "2020-01-01",
+  date: isIsoDate(params.get("date")) ? params.get("date") : "2021-06-01",
   article: params.get("article") ?? "",
   titles: new Map(), // "Статья 3" -> "Сфера применения настоящего Закона"
   diffFrom: isIsoDate(params.get("from")) ? params.get("from") : "",
@@ -138,11 +138,11 @@ function initHero() {
   document.querySelector("[data-story='as-of']").addEventListener("click", () => {
     const story = state.acts.find((a) => actKey(a) === STORY_ACT_KEY);
     if (story && actKey(state.act) !== STORY_ACT_KEY) {
-      switchAct(story, { date: "2020-01-01" });
+      switchAct(story, { date: "2021-06-01" });
       return;
     }
     $("#article-input").value = "";
-    setAsOf({ date: "2020-01-01", article: "" });
+    setAsOf({ date: "2021-06-01", article: "" });
   });
 }
 
@@ -971,7 +971,7 @@ const verifyAct = () => {
   const act = state.acts[Number(select.value)];
   if (act) return act;
   const [source, ...id] = VERIFY_DEFAULT_ACT.split(":");
-  return { source, act_id: id.join(":"), lang: "ru", title: "О персональных данных" };
+  return { source, act_id: id.join(":"), lang: "en", title: "12 CFR § 1026.52 Limitations on fees." };
 };
 
 function updateVerifyHint() {

@@ -22,7 +22,8 @@ const EXAMPLES = {
   en: {
     act: "ecfr:12:1026.52",
     date: "2021-06-01",
-    answer: "Under 12 CFR 1026.52(b)(1)(ii)(A), the safe harbor late fee is $29, and a repeat violation may cost “$40 if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type”. Section 1026.52(b) sets these limits.",
+    answer:
+      "On 1 June 2021, under 12 CFR 1026.52(b)(1)(ii), a card issuer could impose a fee for a late payment on an account “if the dollar amount of the fee does not exceed $8”. Smaller card issuers could charge more under § 1026.52(b)(1)(ii)(E). A repeat late payment could cost “$40 if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type”.",
   },
 };
 
@@ -47,6 +48,8 @@ const STATUS_LABEL = {
 };
 
 const statusLabel = (s) => STATUS_LABEL[s] ?? String(s ?? "unknown").replace(/_/g, " ");
+/** A finding's label: a quote that matches only today's text is flagged when the answer is about an earlier date. */
+const findingLabel = (f) => (f.status === "current" && f.severity !== "ok" ? "Not in force then" : statusLabel(f.status));
 const sevUi = (s) => SEVERITY_UI[s] ?? SEVERITY_UI.info;
 const actKey = (a) => (a ? `${a.source}:${a.act_id}` : "");
 const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR" };
@@ -92,7 +95,7 @@ function answerNodes(answer, findings) {
         { class: `hl sev-${s.f.severity ?? "info"}`, id: `audit-hl-${s.f.id}`, href: `#audit-f-${s.f.id}`, "data-finding": s.f.id },
         h("span", { class: "hl-lead" }, h("span", { class: "hl-mark", "aria-hidden": "true" }, icon(ui.icon), String(s.f.id)), h("span", { class: "hl-text" }, first)),
         rest && h("span", { class: "hl-text" }, rest),
-        h("span", { class: "sr-only" }, ` (finding ${s.f.id}: ${ui.word.toLowerCase()}, ${statusLabel(s.f.status)}${isDuplicate(s.f) ? `, same as finding ${s.f.duplicate_of}` : ""})`),
+        h("span", { class: "sr-only" }, ` (finding ${s.f.id}: ${ui.word.toLowerCase()}, ${findingLabel(s.f)}${isDuplicate(s.f) ? `, same as finding ${s.f.duplicate_of}` : ""})`),
       );
     out.push(glue ? h("span", { class: "hl-glue" }, glue, link) : link);
     pos = s.end;
@@ -413,7 +416,7 @@ function findingCard(f, result) {
       h(
         "p",
         { class: "finding-title", id: titleId },
-        h("span", { class: `badge tone-${ui.tone}` }, statusLabel(f.status)),
+        h("span", { class: `badge tone-${ui.tone}` }, findingLabel(f)),
         h("span", { class: "finding-kind" }, kind, f.kind !== "quote" && f.text && [" ", h("span", { class: "finding-ref", lang: act?.lang ?? null }, f.text)], f.article && f.article !== f.text ? ` → ${f.article}` : ""),
       ),
     ),
@@ -439,7 +442,7 @@ function duplicateRow(f, result) {
       h(
         "p",
         { class: "finding-title", id: titleId },
-        h("span", { class: `badge tone-${ui.tone}` }, statusLabel(f.status)),
+        h("span", { class: `badge tone-${ui.tone}` }, findingLabel(f)),
         f.text && h("span", { class: "finding-ref", lang: result.act?.lang ?? null }, excerpt(f.text, 60)),
         h(
           "a",
@@ -711,7 +714,7 @@ const form = () => ({
 });
 
 function selectedAct() {
-  return acts[Number(form().act.value)] ?? EXAMPLE_ACTS["lexuz:4396428"];
+  return acts[Number(form().act.value)] ?? EXAMPLE_ACTS["ecfr:12:1026.52"];
 }
 
 function updateCount() {
@@ -808,7 +811,7 @@ function runExample(key) {
 /** Key of the act selected now; read it before `acts` is replaced, since option values are indexes into it. */
 function currentKey() {
   const i = Number(form().act.value);
-  return (Number.isInteger(i) && actKey(acts[i])) || "lexuz:4396428";
+  return (Number.isInteger(i) && actKey(acts[i])) || "ecfr:12:1026.52";
 }
 
 function fillActs(prev = currentKey()) {
