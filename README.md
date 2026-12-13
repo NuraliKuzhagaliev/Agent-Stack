@@ -38,10 +38,10 @@ point-in-time data; nothing is scraped from third-party mirrors and nothing is r
 
 | Country | Source (publisher) | What is served | Act id | Example on the hosted demo |
 |---|---|---|---|---|
-| 🇺🇸 United States | [eCFR](https://www.ecfr.gov) (Office of the Federal Register) | Code of Federal Regulations, every revision since 2017-01-01 | `12:1026.52` (title:section) | credit card late fee, 12 CFR § 1026.52: $29 / $40 on 1 Jun 2021, $8 in today's text |
-| 🇬🇧 United Kingdom | [legislation.gov.uk](https://www.legislation.gov.uk) (The National Archives) | revised UK, Scottish, Welsh and Northern Ireland Acts and statutory instruments | `uksi:2015:621` (type:year:number) | National Minimum Wage Regulations 2015, regulation 4: £8.91 on 1 Jun 2021 |
-| 🇦🇺 Australia | [Federal Register of Legislation](https://www.legislation.gov.au) (Office of Parliamentary Counsel) | compilations of Commonwealth Acts and legislative instruments | `C2004A03712` (register title id) | Privacy Act 1988, s 13G: 2,000 penalty units until 12 Dec 2022, up to $50,000,000 from 13 Dec 2022 |
-| 🇺🇿 Uzbekistan | [lex.uz](https://lex.uz) (National Database of Legislation) | laws and codes, official Uzbek text and LexUz's unofficial Russian translation | `4396428` (document number) | Law on Personal Data, Article 27¹: did not exist on 1 Jan 2020 |
+| United States | [eCFR](https://www.ecfr.gov) (Office of the Federal Register) | Code of Federal Regulations, every revision since 2017-01-01 | `12:1026.52` (title:section) | credit card late fee, 12 CFR § 1026.52: $29 / $40 on 1 Jun 2021, $8 in today's text |
+| United Kingdom | [legislation.gov.uk](https://www.legislation.gov.uk) (The National Archives) | revised UK, Scottish, Welsh and Northern Ireland Acts and statutory instruments | `uksi:2015:621` (type:year:number) | National Minimum Wage Regulations 2015, regulation 4: £8.91 on 1 Jun 2021 |
+| Australia | [Federal Register of Legislation](https://www.legislation.gov.au) (Office of Parliamentary Counsel) | compilations of Commonwealth Acts and legislative instruments | `C2004A03712` (register title id) | Privacy Act 1988, s 13G: 2,000 penalty units until 12 Dec 2022, up to $50,000,000 from 13 Dec 2022 |
+| Uzbekistan | [lex.uz](https://lex.uz) (National Database of Legislation) | laws and codes, official Uzbek text and LexUz's unofficial Russian translation | `4396428` (document number) | Law on Personal Data, Article 27¹: did not exist on 1 Jan 2020 |
 
 All eight tools, the answer audit and the signed receipts work the same way for every country. The hosted demo
 serves a curated set of acts per country (8 lex.uz acts, 4 eCFR sections, 3 UK and 2 Australian acts); a
