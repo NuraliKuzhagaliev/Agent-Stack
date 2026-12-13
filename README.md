@@ -46,7 +46,7 @@ Connect Claude Code to a running HTTP server:
 claude mcp add --transport http tahrir http://127.0.0.1:8000/mcp
 ```
 
-Hosted demo: _URL added after deployment_.
+Hosted demo: <https://tahrir-mcp.onrender.com> · MCP endpoint: `https://tahrir-mcp.onrender.com/mcp` (Streamable HTTP, no account). The free instance sleeps when idle: the first request after a pause takes up to a minute.
 
 ## Architecture
 
