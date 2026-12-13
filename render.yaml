@@ -17,10 +17,10 @@ services:
       # Hosted demo serves only the curated lex.uz catalog and featured eCFR sections.
       - key: TAHRIR_CATALOG_ONLY
         value: "1"
-      # Render web services sit behind Cloudflare and Render's proxy; each appends to X-Forwarded-For, so the
-      # client address is the second entry from the right. Verify after deploy (see .env.example).
+      # Measured on Render (2026-12-13): X-Forwarded-For arrives as "<client>, <Cloudflare edge>, <Render internal>",
+      # so the client is the third entry from the right.
       - key: TAHRIR_PROXY_HOPS
-        value: "2"
+        value: "3"
       - key: TAHRIR_GLOBAL_API_PER_MIN
         value: "60"
       - key: TAHRIR_GLOBAL_MCP_PER_MIN
@@ -28,5 +28,6 @@ services:
       # The free plan has a fraction of one CPU: one CPU-heavy request at a time.
       - key: TAHRIR_CPU_SLOTS
         value: "1"
-      # Set TAHRIR_ALLOWED_HOSTS to the service hostname (e.g. tahrir.onrender.com) once it is known, to turn on
-      # MCP DNS-rebinding protection. Left unset, protection is off (public read-only data, no credentials).
+      # MCP DNS-rebinding protection: the service hostname.
+      - key: TAHRIR_ALLOWED_HOSTS
+        value: tahrir-mcp.onrender.com
