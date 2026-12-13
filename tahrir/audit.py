@@ -50,6 +50,11 @@ _RU_RE = re.compile(
     re.IGNORECASE,
 )
 _EN_RE = re.compile(rf"\b(?:Articles?|Art\.)\s*(?P<num>{_NUM}){_LIST_TAIL}", re.IGNORECASE)
+# UK style: "regulation 4A(1)", "reg. 4", "section 21ZA", "s. 21(2)", "rule 5"; numbers may end in letters (4A, 21ZA).
+_UK_RE = re.compile(
+    r"\b(?:[Rr]egulations?|[Rr]egs?\.|[Ss]ections?|[Ss]s?\.|[Rr]ules?)\s*"
+    r"(?!(?:19|20)\d\d\b)(?P<num>\d{1,4}[A-Z]{0,3})(?![\w.])(?P<sub>(?:\([0-9A-Za-z]{1,4}\))*)"
+)
 _UZ_RE = re.compile(
     rf"(?<![\w.])(?P<num>\d{{1,4}}(?:[{_SUP}]+)?(?:-\d{{1,3}}|[–—]\d{{1,4}})?)\s*(?:-\s*)?(?:modda|модда)[\wʻ'’]*",
     re.IGNORECASE,
@@ -437,6 +442,16 @@ def _article_refs(
     return [dataclasses.replace(r, **act) for r in refs] if act else refs  # type: ignore[arg-type]
 
 
+def _uk_ref(answer: str, m: re.Match[str]) -> Reference:
+    """'regulation 4A(1)(a)' -> label '4A(1)': UK provisions are looked up by number and first-level paragraph (the
+    UK adapter keeps deeper levels such as (a) inside their paragraph's text)."""
+    first = re.match(r"\([0-9A-Za-z]{1,4}\)", m.group("sub"))
+    label = m.group("num") + (first.group(0) if first else "")
+    ref = Reference(m.start(), m.end(), answer[m.start() : m.end()], label, "article")
+    act = _act_after(answer, m.end())
+    return dataclasses.replace(ref, **act) if act else ref  # type: ignore[arg-type]
+
+
 def _uz_refs(answer: str, m: re.Match[str], has_article: HasArticle | None) -> list[Reference]:
     """'27¹-moddasi' is one reference (span: number and the word); '3–5-moddalar' gives two."""
     parts = _number_parts(m.group("num"), has_article)
@@ -507,6 +522,7 @@ def extract_references(
     for pattern in (_RU_RE, _EN_RE):
         run(pattern.finditer(answer), lambda m: _article_refs(answer, m, True, has_article, cap))
     run(_UZ_RE.finditer(answer), lambda m: _uz_refs(answer, m, has_article))
+    run(_UK_RE.finditer(answer), lambda m: [_uk_ref(answer, m)])
     found.sort(key=lambda r: r.start)
     return found[:cap]
 

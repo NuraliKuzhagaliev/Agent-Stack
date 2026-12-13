@@ -10,6 +10,7 @@ const MAX_CHARS = 12000;
 const EXAMPLE_ACTS = {
   "lexuz:4396428": { source: "lexuz", act_id: "4396428", title: "О персональных данных", lang: "ru" },
   "ecfr:12:1026.52": { source: "ecfr", act_id: "12:1026.52", title: "12 CFR § 1026.52 Limitations on fees.", lang: "en" },
+  "uk:uksi:2015:621": { source: "uk", act_id: "uksi:2015:621", title: "The National Minimum Wage Regulations 2015", lang: "en" },
 };
 
 const EXAMPLES = {
@@ -24,6 +25,12 @@ const EXAMPLES = {
     date: "2021-06-01",
     answer:
       "On 1 June 2021, under 12 CFR 1026.52(b)(1)(ii), a card issuer could impose a fee for a late payment on an account “if the dollar amount of the fee does not exceed $8”. Smaller card issuers could charge more under § 1026.52(b)(1)(ii)(E). A repeat late payment could cost “$40 if the card issuer previously imposed a fee pursuant to paragraph (b)(1)(ii)(A) of this section for a violation of the same type”.",
+  },
+  uk: {
+    act: "uk:uksi:2015:621",
+    date: "2021-06-01",
+    answer:
+      "On 1 June 2021, under regulation 4 of the National Minimum Wage Regulations 2015, “the single hourly rate of the national minimum wage for the purposes of section 1(3) of the Act (“the national living wage rate”) is £12.21”. Younger workers were paid the rates in regulation 4A(1).",
   },
 };
 
@@ -52,7 +59,7 @@ const statusLabel = (s) => STATUS_LABEL[s] ?? String(s ?? "unknown").replace(/_/
 const findingLabel = (f) => (f.status === "current" && f.severity !== "ok" ? "Not in force then" : statusLabel(f.status));
 const sevUi = (s) => SEVERITY_UI[s] ?? SEVERITY_UI.info;
 const actKey = (a) => (a ? `${a.source}:${a.act_id}` : "");
-const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR" };
+const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR", uk: "legislation.gov.uk" };
 
 let deps = { knownAct: () => null, openInExplorer: () => {} };
 let acts = Object.values(EXAMPLE_ACTS);

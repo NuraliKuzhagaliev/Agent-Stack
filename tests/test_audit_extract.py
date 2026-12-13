@@ -450,5 +450,7 @@ def test_title_with_number_or_date_but_not_quoted_law_text() -> None:
 def test_section_word_references_to_ecfr_sections() -> None:
     text = "Section 1026.52(b) sets it; Sec. 1026.52(a) too; Sections 1026.99 apply. Section 5 of the Act is not one."
     refs = extract_references(text)
-    assert [r.text for r in refs] == ["Section 1026.52(b)", "Sec. 1026.52(a)", "Sections 1026.99"]
-    assert all(r.scheme == "section" for r in refs)
+    sections = [r for r in refs if r.scheme == "section"]
+    assert [r.text for r in sections] == ["Section 1026.52(b)", "Sec. 1026.52(a)", "Sections 1026.99"]
+    # "Section 5" has no dot, so it is not an eCFR section; it is a UK-style section reference (article scheme).
+    assert [(r.text, r.article, r.scheme) for r in refs if r.scheme != "section"] == [("Section 5", "5", "article")]

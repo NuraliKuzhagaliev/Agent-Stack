@@ -81,12 +81,15 @@ _SEVERITY_RANK = {"info": 0, "ok": 1, "warning": 2, "error": 3}
 ATTRIBUTION: dict[str, str] = {
     "lexuz": "Source: lex.uz — National Database of Legislation of the Republic of Uzbekistan",
     "ecfr": "Source: eCFR (ecfr.gov), unofficial editorial compilation",
+    "uk": "Source: legislation.gov.uk (The National Archives); contains public sector information licensed under the "
+    "Open Government Licence v3.0",
 }
 DEFAULT_OFFICIAL_STATUS: dict[tuple[str, str], str] = {
     ("lexuz", "ru"): "unofficial Russian translation (LexUz)",
     ("lexuz", "en"): "unofficial English translation (LexUz)",
     ("lexuz", "uz"): "official text (LexUz)",
     ("ecfr", "en"): "unofficial editorial compilation (eCFR)",
+    ("uk", "en"): "revised text (legislation.gov.uk)",
 }
 
 # Parentheses are allowed because eCFR section ids contain them, e.g. "26:1.401(k)-1".
@@ -195,7 +198,9 @@ CPU_GATE = CpuGate(_env_slots())
 
 _SUPERSCRIPT_DIGITS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
 _SUPERSCRIPT_RUN_RE = re.compile("[⁰¹²³⁴⁵⁶⁷⁸⁹]+")
-_ARTICLE_PREFIX_RE = re.compile(r"^(?:статья|ст\.?|article|art\.?|section|sec\.?|§+|modda|модда)\s*")
+_ARTICLE_PREFIX_RE = re.compile(
+    r"^(?:статья|ст\.?|article|art\.?|section|sec\.?|§+|modda|модда|regulation|reg\.|rule)\s*"
+)
 _ARTICLE_SUFFIX_RE = re.compile(r"\s*-?\s*(?:modda|модда)$")
 
 
@@ -710,6 +715,9 @@ def build_citation(act: ActRef, article: str | None, revision_date: date) -> str
         if title_no.isdigit() and sec:
             return f"{title_no} CFR {sec} (as of {revision_date.isoformat()}, eCFR)"
         return f"{act.title} (as of {revision_date.isoformat()}, eCFR)"
+    if act.source == "uk":
+        label = f", {article.lower() if article and not article[0].isdigit() else article}" if article else ""
+        return f"{act.title}{label} (as of {revision_date.isoformat()}, legislation.gov.uk)"
     label = f", {article}" if article else ""
     return f"{act.title}{label}, as of {revision_date.isoformat()} ({act.source}, {act.act_id})"
 

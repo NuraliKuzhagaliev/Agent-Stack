@@ -18,9 +18,13 @@ const ARTICLE_CHIPS = {
     { text: "Art. 27¹", article: "Статья 27¹" },
   ],
   "ecfr:12:1026.52": [{ text: "(b)", article: "§ 1026.52(b)", name: "§ 1026.52(b), penalty fees" }],
+  "uk:uksi:2015:621": [
+    { text: "Reg. 4", article: "Regulation 4", name: "Regulation 4, the national living wage" },
+    { text: "Reg. 4A", article: "Regulation 4A", name: "Regulation 4A, other minimum wage rates" },
+  ],
 };
 
-const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR" };
+const SOURCE_NAMES = { lexuz: "lex.uz", ecfr: "eCFR", uk: "legislation.gov.uk" };
 
 /** "Source: eCFR (ecfr.gov), unofficial…" -> "eCFR" */
 function attributionName(attribution) {
@@ -36,6 +40,7 @@ function sourceLinkText(data) {
   const source = data.act?.source;
   if (source === "lexuz") return `lex.uz, ред. ${dmy(rev)}`;
   if (source === "ecfr") return `eCFR, as of ${rev}`;
+  if (source === "uk") return `legislation.gov.uk, as of ${rev}`;
   return `${sourceName(source, data.attribution)}, ${rev}`;
 }
 
@@ -52,7 +57,11 @@ const articleKey = (s) => String(s ?? "").toLowerCase().replace(/§|статья
 /** What the filter input shows for an article label. */
 const articleInputValue = (label) => (state.act?.source === "lexuz" ? articleNumber(label) : label ?? "");
 
-const ARTICLE_PLACEHOLDERS = { lexuz: "Filter by article, e.g. 3 or 27¹", ecfr: "Filter by paragraph, e.g. 1026.52(b)" };
+const ARTICLE_PLACEHOLDERS = {
+  lexuz: "Filter by article, e.g. 3 or 27¹",
+  ecfr: "Filter by paragraph, e.g. 1026.52(b)",
+  uk: "Filter by provision, e.g. regulation 4 or section 21",
+};
 
 /** A revision label worth showing next to its date (skips labels that only restate the date). */
 const meaningfulLabel = (label, date) => (label && !label.includes(date) ? label : "");
@@ -254,7 +263,7 @@ function renderArticleChips() {
   };
   group.replaceChildren(
     ...chips.map((c) => h("button", { type: "button", class: "chip-btn", "data-article": c.article, "aria-label": c.name ?? null, onclick: () => pick(c.article) }, c.text)),
-    chips.length > 0 && h("button", { type: "button", class: "chip-btn", "data-article": "", onclick: () => pick("") }, "All"),
+    ...(chips.length > 0 ? [h("button", { type: "button", class: "chip-btn", "data-article": "", onclick: () => pick("") }, "All")] : []),
   );
   syncAsOfControls();
 }
@@ -474,7 +483,7 @@ function renderBanner(data) {
 }
 
 function articleHeading(p, level) {
-  const m = /^(Статья\s+\S+?\.)\s*(.*)$/u.exec(p.text);
+  const m = /^((?:Статья|Regulation|Section|Article|Rule)\s+\S+?\.)\s*(.*)$/u.exec(p.text);
   const id = `art-${articleNumber(p.article).replace(/[^\p{L}\p{N}]+/gu, "-")}`;
   return h(level, { class: "p-article", id }, m ? [h("span", { class: "art-num" }, m[1]), " ", m[2]] : p.text);
 }
