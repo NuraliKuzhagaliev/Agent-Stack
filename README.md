@@ -31,16 +31,42 @@ force on the date asked about and proves it: revision date, sha256 of the text, 
 an Ed25519-signed receipt. (Today's text is quoted as published; a court vacated the $8 rule in 2025, which the eCFR
 still shows. Tahrir reports what the text says, not whether it is enforced. Not legal advice.)
 
-Sources: **eCFR** (US Code of Federal Regulations, every revision since 2017), **legislation.gov.uk** (United Kingdom:
-revised UK, Scottish, Welsh and Northern Ireland legislation from The National Archives), **legislation.gov.au**
-(Australia: Federal Register of Legislation compilations) and **lex.uz** (National Database of
-Legislation of Uzbekistan: official Uzbek text and LexUz's unofficial Russian translation).
+## Coverage: four countries today
+
+Tahrir currently serves **four countries**. Each one is a source adapter that reads the official publisher's own
+point-in-time data; nothing is scraped from third-party mirrors and nothing is redistributed as a corpus.
+
+| Country | Source (publisher) | What is served | Act id | Example on the hosted demo |
+|---|---|---|---|---|
+| 🇺🇸 United States | [eCFR](https://www.ecfr.gov) (Office of the Federal Register) | Code of Federal Regulations, every revision since 2017-01-01 | `12:1026.52` (title:section) | credit card late fee, 12 CFR § 1026.52: $29 / $40 on 1 Jun 2021, $8 in today's text |
+| 🇬🇧 United Kingdom | [legislation.gov.uk](https://www.legislation.gov.uk) (The National Archives) | revised UK, Scottish, Welsh and Northern Ireland Acts and statutory instruments | `uksi:2015:621` (type:year:number) | National Minimum Wage Regulations 2015, regulation 4: £8.91 on 1 Jun 2021 |
+| 🇦🇺 Australia | [Federal Register of Legislation](https://www.legislation.gov.au) (Office of Parliamentary Counsel) | compilations of Commonwealth Acts and legislative instruments | `C2004A03712` (register title id) | Privacy Act 1988, s 13G: 2,000 penalty units until 12 Dec 2022, up to $50,000,000 from 13 Dec 2022 |
+| 🇺🇿 Uzbekistan | [lex.uz](https://lex.uz) (National Database of Legislation) | laws and codes, official Uzbek text and LexUz's unofficial Russian translation | `4396428` (document number) | Law on Personal Data, Article 27¹: did not exist on 1 Jan 2020 |
+
+All eight tools, the answer audit and the signed receipts work the same way for every country. The hosted demo
+serves a curated set of acts per country (8 lex.uz acts, 4 eCFR sections, 3 UK and 2 Australian acts); a
+self-hosted server can query any act the four sources publish.
+
+### Adding a country
+
+Four is where the hackathon stopped, not a limit of the design. A country is one module in `tahrir/sources/` that
+implements three calls (see [`tahrir/sources/base.py`](tahrir/sources/base.py)):
+
+- `revisions(act_id)`: the dates on which the act's text changed;
+- `snapshot(act_id, on)`: the text in force on a date, split into articles or sections;
+- `search(query)`: acts matching a title.
+
+The engine, diffs, audit, receipts, MCP tools and web page need no changes beyond the source's name and citation
+format. The UK and Australia adapters are about 450 lines each with offline tests, and each was added in a few
+hours. Any publisher with dated, machine-readable consolidated versions fits this shape: for example New
+Zealand (legislation.govt.nz), the EU (EUR-Lex consolidated texts) or Canada (Justice Laws point-in-time
+versions; its site refused our automated requests during the hackathon, so it needs an agreed access route first).
 
 ## Try it in 3 minutes, without installing anything
 
 The hosted demo runs on Render's free plan. **If nobody used it for 15 minutes, the first page load shows Render's
 "waking up" screen for up to a minute.** Wait for it; after that every request is fast. Right after a wake-up the
-server also downloads all revisions of the two demo acts, so the first audit can take up to ~45 s.
+server also downloads all revisions of the four demo acts (one per country), so the first audit can take up to ~45 s.
 
 ### 1. In the browser
 
@@ -53,6 +79,9 @@ server also downloads all revisions of the two demo acts, so the first audit can
    again (Invalid: `bad_signature`).
 5. In **As of a date** (Quick dates), pick *1 Jun 2021* and then *Today* to see $29 / $40 change to $8. Back on
    *1 Jun 2021*, **Compare with current** shows the word-level changes between that revision and today's text.
+6. The other example buttons run the same audit for the other countries: **UK minimum wage · 1 Jun 2021** (3 issues),
+   **AU privacy penalty · Sep 2022** (4 issues) and **Russian answer · lex.uz · 1 Jan 2020**. In **As of a date**,
+   the act picker lists the acts of all four countries.
 
 ![Audit result: 4 issues found, each marked passage with the revision that decides it](docs/img/readme-audit.png)
 
@@ -109,7 +138,7 @@ Other endpoints: `GET /api/acts`, `/api/revisions`, `/api/diff`, `/api/changes_s
 ## Run it locally
 
 You need **Python 3.12 or newer** (3.13 is what we deploy), **git**, and internet access: Tahrir fetches the law from
-eCFR and lex.uz on demand and caches it in a local SQLite file. No API keys or `.env` file are needed.
+eCFR, legislation.gov.uk, legislation.gov.au and lex.uz on demand and caches it in a local SQLite file. No API keys or `.env` file are needed.
 
 ### Windows (PowerShell)
 
@@ -186,14 +215,14 @@ starting it (PowerShell `$env:PORT = "8010"`, bash `export PORT=8010`) or in the
 | `requires a different Python` during install | The venv uses Python 3.11 or older; recreate it with 3.12+. |
 | Port 8000 is busy | Start with `--port 8010` and open <http://127.0.0.1:8010>. |
 | First audit is slow or says some revisions were not checked | The revisions are still downloading (rate-limited to 1 request/s per source); run it again after 30 s. |
-| HTTP 502 with error code `upstream` | eCFR or lex.uz is unreachable from your network; check that <https://www.ecfr.gov> opens in a browser. |
+| HTTP 502 with error code `upstream` | The source (eCFR, legislation.gov.uk, legislation.gov.au or lex.uz) is unreachable from your network; check that its site opens in a browser. |
 | Hosted demo shows Render's "waking up" page | Wait up to a minute; the free instance sleeps after 15 idle minutes. |
 
 ## Tools (MCP)
 
 | Tool | What it returns |
 |---|---|
-| `search_acts` | acts Tahrir can serve (curated lex.uz catalog, eCFR search) |
+| `search_acts` | acts Tahrir can serve in the four countries (curated lists plus title search where the source offers it) |
 | `law_as_of` | text as of a date, revision served, later and pending revisions, snapshot sha256, source URL, citation; `article_status: not_yet_in_act` when an article did not exist yet |
 | `law_diff` | articles added / removed / changed between two dates, with word-level segments; large diffs are capped and list `omitted_articles` |
 | `changes_since` | revisions after a date and the articles each changed |
@@ -276,7 +305,8 @@ see [`.env.example`](.env.example). Any agent can find Tahrir through Wellknown'
 ## Architecture
 
 ```
-lex.uz / eCFR  ->  source adapters (rate-limited, TLS on)  ->  normalised provisions + revisions
+eCFR / legislation.gov.uk / legislation.gov.au / lex.uz
+               ->  source adapters (rate-limited, TLS on)  ->  normalised provisions + revisions
                ->  SQLite snapshot store (past revisions are immutable -> cached forever)
                ->  engine: as-of resolution, article-aligned diff, word segments, quote matching
                ->  MCP server (Python SDK 2.3, Streamable HTTP, stateless) + REST API + static demo page
@@ -284,6 +314,8 @@ lex.uz / eCFR  ->  source adapters (rate-limited, TLS on)  ->  normalised provis
 
 - `tahrir/sources/lexuz.py` — parses lex.uz revision lists (`?ONDATE=` tokens) and article structure; stable element anchors.
 - `tahrir/sources/ecfr.py` — eCFR versioner API (`versions`, `full/{date}`), paragraph designators, featured sections.
+- `tahrir/sources/ukleg.py` — legislation.gov.uk point-in-time XML (CLML): versions, regulations/sections and sub-paragraphs.
+- `tahrir/sources/auleg.py` — Federal Register of Legislation API: compilations, EPUB text parsed into sections and subsections.
 - `tahrir/engine.py` — the result contract in [`docs/api-contract.md`](docs/api-contract.md).
 - `tahrir/audit.py` — quote and article-reference extraction for `audit_answer` (pure functions).
 - `tahrir/receipts.py` — Ed25519 receipts: signing, canonical JSON, verification.
@@ -300,7 +332,7 @@ scheduled jobs on a best-effort basis, so a first visitor can still hit a cold s
 cache lives on the instance's disk and is empty after a restart, so the server fetches every revision of the demo
 acts at start-up (`TAHRIR_WARM_ACTS`); a check on such an act waits for that act (at most 45 s) and then compares all
 revisions. The hosted server runs with `TAHRIR_CATALOG_ONLY=1` (curated acts only); a local server can query any
-lex.uz document or eCFR section.
+act of the four sources.
 
 Configuration: see [`.env.example`](.env.example). Decisions: [`docs/adr/`](docs/adr/).
 
@@ -364,8 +396,9 @@ cyanheads/federal-regulations-mcp-server, BEG-lag/mcp-leyes) on 2026-12-13; corr
 - legislation.gov.au: amendments in force but not yet compiled by the register have no text; responses say so.
 - Kazakhstan (adilet.zan.kz) is not supported: its TLS certificate chain fails verification and we do not disable TLS checks.
 - Tahrir fetches on demand, caches, rate-limits (1 request/second per source) and does not redistribute a corpus.
-- The hosted demo runs with `TAHRIR_CATALOG_ONLY=1`: it serves the curated lex.uz catalog and the featured eCFR
-  sections only. Self-host (catalog-only is off by default) to query any lex.uz document or eCFR section.
+- Four countries for now (US, UK, Australia, Uzbekistan); see [Adding a country](#adding-a-country).
+- The hosted demo runs with `TAHRIR_CATALOG_ONLY=1`: it serves the curated acts of each country only. Self-host
+  (catalog-only is off by default) to query any act of the four sources.
 - `verify_citation` checks the current revision, the claimed one and the 10 newest others per request. A verbatim
   match in any checked revision outranks a near match elsewhere. It matches quotes up to 4000 characters exactly; fuzzy matching (typos, small edits) applies to
   quotes of up to 1000 characters.
@@ -376,7 +409,7 @@ cyanheads/federal-regulations-mcp-server, BEG-lag/mcp-leyes) on 2026-12-13; corr
 
 ```bash
 python -m pytest -m "not live"      # offline tests
-python -m pytest -m live            # hits lex.uz and eCFR
+python -m pytest -m live            # hits the live sources
 python -m ruff check . && python -m ruff format --check .
 python scripts/e2e.py [url]         # end-to-end through a real MCP client (server must be running)
 python -m bench.run                 # ChronoLaw-Bench (needs ANTHROPIC_API_KEY and the [bench] extra)
