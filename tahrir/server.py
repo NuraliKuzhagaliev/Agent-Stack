@@ -815,6 +815,16 @@ async def wait_for_warm_up(source: object, act_id: object) -> None:
         await asyncio.sleep(0.25)  # acts are warmed one after another; wait only for this one
 
 
+ROBOTS_TXT = "User-agent: *\nAllow: /\n"
+
+
+@mcp.custom_route("/robots.txt", methods=["GET"])
+async def robots_txt(request: Request) -> Response:
+    """Crawlers (search engines, the Wellknown index) may fetch every page; without this file a crawler that hits a
+    sleeping instance may treat the missing robots.txt as a refusal."""
+    return Response(ROBOTS_TXT, media_type="text/plain", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @mcp.custom_route("/healthz", methods=["GET"])
 async def healthz(request: Request) -> Response:
     start_warm_up()

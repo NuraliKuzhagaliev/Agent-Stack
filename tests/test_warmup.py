@@ -131,3 +131,11 @@ async def test_a_check_waits_only_for_its_own_act(engine: Tahrir, monkeypatch: p
     await asyncio.wait_for(server.wait_for_warm_up("lexuz", LEXUZ_ACT_ID), 1)  # returns at once
     release.set()
     await task
+
+
+def test_robots_txt_allows_crawlers(engine: Tahrir) -> None:
+    with TestClient(server.create_app()) as client:
+        got = client.get("/robots.txt")
+        head = client.head("/robots.txt")
+    assert got.status_code == 200 and got.text == "User-agent: *\nAllow: /\n"
+    assert got.headers["content-type"].startswith("text/plain") and head.status_code == 200
