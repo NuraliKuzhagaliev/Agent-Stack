@@ -1,6 +1,7 @@
 // Tahrir demo page: answer audit, act + date explorer, revision timeline, as-of text, diff, and quote verification.
 import { ApiError, dataMode, onModeChange, request } from "./api.js";
 import { initAudit, setAuditActs } from "./audit.js";
+import { initDateFields } from "./datefield.js";
 import { receiptChip } from "./receipt.js";
 import { $, announce, copyText, emptyState, errorState, flashCopied, h, icon, inlineSegs, miniCopy, scrollBehavior, seal, segs, shortHash, skLine } from "./dom.js";
 import { articleNumber, daysBetween, dmy, formatDate, isIsoDate, normalizeArticle, normalizeText, todayISO } from "./util.js";
@@ -1090,6 +1091,7 @@ window.addEventListener("resize", () => {
   s.classList.toggle("is-overflowing", s.scrollWidth > s.clientWidth + 1);
 });
 initTheme();
+initDateFields();
 initHero();
 initAsOfControls();
 initDiffControls();

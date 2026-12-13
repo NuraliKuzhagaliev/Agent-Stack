@@ -130,22 +130,59 @@ ins, del { text-decoration-skip-ink: none; }
 .optional { font-weight: 400; color: var(--text-faint); margin-left: var(--s-1); }
 .hint { font-size: var(--fs-sm); color: var(--text-muted); }
 .field-error { font-size: var(--fs-sm); color: var(--danger); font-weight: 500; }
-input[type="date"], input[type="search"], select, textarea {
+input[data-datefield], input[type="search"], select, textarea {
   min-height: var(--tap); padding: 0 var(--s-3);
   background: var(--surface); color: var(--text);
   border: 1px solid var(--border-strong); border-radius: var(--r-sm);
   transition: border-color var(--t-micro) var(--ease), box-shadow var(--t-micro) var(--ease);
 }
-input[type="date"] { font-variant-numeric: tabular-nums; }
-/* Calendar button inside the date field: visible hover and keyboard focus (Chromium/WebKit expose it as a pseudo-element). */
-input[type="date"]::-webkit-calendar-picker-indicator {
-  cursor: pointer; padding: 4px; margin-right: -4px; border-radius: var(--r-sm); opacity: 0.75;
-  transition: background-color var(--t-micro) var(--ease), opacity var(--t-micro) var(--ease);
+/* English date field (datefield.js): ISO text input + calendar button + popover. */
+input[data-datefield] { font-variant-numeric: tabular-nums; font-family: inherit; width: 100%; }
+input[data-datefield][aria-invalid] { border-color: var(--danger); }
+.datefield { position: relative; display: flex; min-width: 0; }
+.datefield input[data-datefield] { padding-right: calc(var(--tap) + 2px); }
+.datefield-btn {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  width: 36px; height: 36px; display: inline-grid; place-items: center;
+  background: transparent; border: 0; border-radius: var(--r-sm); color: var(--text-muted); cursor: pointer;
+  transition: background-color var(--t-micro) var(--ease), color var(--t-micro) var(--ease);
 }
-input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; background-color: var(--surface-2); }
-input[type="date"]::-webkit-calendar-picker-indicator:focus-visible { opacity: 1; outline: 2px solid var(--focus); outline-offset: 1px; background-color: var(--accent-soft); }
-/* Whatever part of the field has focus (day, month, year or the calendar button), the whole field shows the ring. */
-input[type="date"]:focus-within, input[type="date"]:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 28%, transparent); }
+.datefield-btn:hover, .datefield-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+.datefield-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.datefield-btn .icon { width: 18px; height: 18px; }
+.datefield-pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: 300px; max-width: calc(100vw - 24px);
+  padding: var(--s-3); background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--r-md); box-shadow: var(--shadow-2);
+}
+.datefield-pop-end { left: auto; right: 0; }
+.datefield-head { display: grid; grid-template-columns: 36px minmax(0, 1fr) 5.25rem 36px; align-items: center; gap: var(--s-1); margin-bottom: var(--s-2); }
+.datefield-sel { width: 100%; min-width: 0; min-height: 36px; padding: 0 var(--s-1); font-size: var(--fs-sm); font-weight: 600; }
+.datefield-nav {
+  width: 36px; height: 36px; flex: none; display: inline-grid; place-items: center;
+  background: transparent; border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text); cursor: pointer;
+}
+.datefield-nav:hover { background: var(--surface-2); }
+.datefield-nav:focus-visible, .datefield-day:focus-visible, .datefield-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.datefield-prev { transform: rotate(90deg); }
+.datefield-next { transform: rotate(-90deg); }
+.datefield-grid { display: grid; gap: 2px; }
+.datefield-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.datefield-wd { text-align: center; font-size: var(--fs-xs, 0.75rem); font-weight: 600; color: var(--text-faint); padding: var(--s-1) 0; }
+.datefield-day {
+  width: 100%; aspect-ratio: 1; min-height: 34px; display: grid; place-items: center;
+  background: transparent; border: 1px solid transparent; border-radius: var(--r-sm);
+  color: var(--text); font: inherit; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.datefield-day:hover { background: var(--surface-2); }
+.datefield-day[aria-current="date"] { border-color: var(--accent-line); font-weight: 600; }
+.datefield-day[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.datefield-foot { display: flex; justify-content: space-between; margin-top: var(--s-2); }
+.datefield-link {
+  background: transparent; border: 0; padding: var(--s-1) var(--s-2); border-radius: var(--r-sm);
+  color: var(--accent); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+}
+.datefield-link:hover { background: var(--accent-soft); }
 input:hover, select:hover, textarea:hover { border-color: var(--text-faint); }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 28%, transparent); }
 [aria-invalid="true"] { border-color: var(--danger) !important; }
@@ -303,7 +340,7 @@ kbd { font-family: var(--font-mono); font-size: 0.8em; padding: 0 0.35em; border
 .control-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-4) var(--s-5); }
 .field-act { flex: 1 1 18rem; }
 .field-date { flex: 0 0 auto; }
-.field-date input, .diff-controls input { min-width: 11rem; }
+.field-date input, .diff-controls input, .field-date .datefield, .diff-controls .datefield { min-width: 11rem; }
 .timeline-wrap { margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid var(--border); }
 .timeline-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-2); }
 .timeline-legend { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); color: var(--text-muted); }
@@ -530,7 +567,7 @@ kbd { font-family: var(--font-mono); font-size: 0.8em; padding: 0 0.35em; border
 .verify-grid { display: grid; gap: var(--s-5); }
 @media (min-width: 1024px) { .verify-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-6); align-items: start; } }
 .verify-form { padding: var(--s-5); display: grid; gap: var(--s-5); }
-.field-inline input { max-width: 13rem; }
+.field-inline input, .field-inline .datefield { max-width: 13rem; }
 .examples { display: grid; gap: var(--s-3); }
 .example-group { display: grid; gap: var(--s-2); }
 .example-source { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-muted); }
@@ -574,7 +611,7 @@ kbd { font-family: var(--font-mono); font-size: 0.8em; padding: 0 0.35em; border
 .audit-controls { display: grid; gap: var(--s-4); }
 @media (min-width: 768px) { .audit-controls { grid-template-columns: minmax(0, 1fr) auto; align-items: end; } .audit-examples { grid-column: 1 / -1; } }
 @media (min-width: 1200px) { .audit-controls { grid-template-columns: minmax(0, 1.1fr) auto minmax(0, 1.2fr); } .audit-examples { grid-column: auto; } }
-.audit-field-date input { min-width: 11rem; }
+.audit-field-date input, .audit-field-date .datefield { min-width: 11rem; }
 .audit-examples { display: grid; gap: var(--s-2); }
 .audit-field-answer textarea { min-height: 8.5rem; font-size: var(--fs-md); }
 .audit-answer-foot { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2) var(--s-4); flex-wrap: wrap; }
