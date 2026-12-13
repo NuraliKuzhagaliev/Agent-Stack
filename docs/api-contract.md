@@ -317,13 +317,17 @@ ephemeral key at start with kid `ephemeral-<12 hex of sha256(public key)>` and m
   with `providerSignature`: Ed25519 (the receipt key) over the ASCII hex sha256 of the body serialised with keys sorted
   recursively and no whitespace, base64url. Body: `task.description` = `"Tahrir <tool>: <source>:<act_id>[ article
   <a>] as of <date|today>"`, `task.capability` = `documents.contracts`, `task.inputHash` = sha256 of
-  `{"tool", "arguments"}`, `task.outputHash` = sha256 of the result without the `wellknown` field (both canonical JSON,
-  `sha256:`-prefixed), `requester.name` = `"MCP client"`, `provider.agentId`, `timeline.requestedAt/completedAt`,
+  `{"tool", "arguments", "salt"}`, `task.outputHash` = sha256 of `{"result", "salt"}` with the result taken without the
+  `wellknown` field (both canonical JSON with ASCII escapes, `sha256:`-prefixed). `salt` is 16 random bytes in hex,
+  new for every receipt, so a short quote cannot be recovered by hashing candidate sentences of the act; the caller
+  gets it and can open both commitments. `task.description` is one printable line, at most 200 characters; `requester.name` = `"MCP client"`, `provider.agentId`, `timeline.requestedAt/completedAt`,
   `outcome` = `completed`. No answer or quote text is sent.
-- The tool result then has `wellknown: {receipt_hash, status: "submitted", profile}`; the field is absent when the
+- The tool result then has `wellknown: {receipt_hash, salt, status: "queued", profile}`; `queued` means the receipt
+  was signed and handed to the background sender, not that Wellknown accepted it. The field is absent when the
   integration is off or the call was not reported. At most one receipt per `TAHRIR_WELLKNOWN_MIN_INTERVAL` seconds
-  (default 20) and `TAHRIR_WELLKNOWN_DAILY_CAP` per UTC day (default 300). Submission runs in the background with an
-  8 s timeout; failures are logged (status code or exception type only) and never affect the call. Only one of the two
-  variables set: the integration stays off with a warning. A malformed key, record id or limit, or an ephemeral
-  signing key, stops the server at start-up.
+  (default 20, monotonic clock) and `TAHRIR_WELLKNOWN_DAILY_CAP` distinct calls per UTC day (default 300); the same
+  call (same tool and arguments) is reported once per UTC day. Submission runs in the background with an
+  8 s timeout; failures are logged (status code or exception type only) and never affect the call. Any incomplete or invalid
+  configuration (only one of the two variables, a malformed key, record id or limit, or an ephemeral signing key)
+  turns the integration off with a warning on stderr; the server still starts.
 - REST endpoints (`/api/audit`, `/api/verify`, `/api/cite`) do not report receipts: the record counts agent work.

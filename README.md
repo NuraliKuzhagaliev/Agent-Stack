@@ -121,7 +121,9 @@ claude mcp add --transport http tahrir http://127.0.0.1:8000/mcp
 
 Hosted demo: <https://tahrir-mcp.onrender.com> · MCP endpoint: `https://tahrir-mcp.onrender.com/mcp` (Streamable HTTP, no account). It runs on Render's free plan, which sleeps after 15 idle minutes; a scheduled GitHub
 Actions job ([`keep-warm.yml`](.github/workflows/keep-warm.yml)) requests `/healthz` every 10 minutes so a first request
-rarely waits for a cold start (~45 s). Agents can also discover it through the
+rarely waits for a cold start (~45 s). The snapshot cache lives on the instance's disk and is empty after a restart, so
+the server fetches every revision of the demo acts at start-up (`TAHRIR_WARM_ACTS`); a check on such an act waits for
+that act (at most 45 s) and then compares all revisions. Agents can also discover it through the
 [Wellknown index](https://wellknown.network/agents/tahrir) (see above).
 
 ## Architecture
